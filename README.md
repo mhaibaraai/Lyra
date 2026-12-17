@@ -62,11 +62,11 @@
       <br><sub>横排双语：晴空蔚蓝配色 + 中英译文对齐（Apple Music 实拍）</sub>
     </td>
     <td align="center" width="17%">
-      <img src="docs/images/vertical_live.png" width="76" alt="Lyra 实机运行：星云紫罗兰竖排逐字点亮歌词">
-      <br><sub>竖排逐字（实拍）</sub>
+      <img src="docs/images/vertical_live.png" width="68" alt="Lyra 竖排逐字点亮歌词（星云紫罗兰）">
+      <br><sub>竖排逐字</sub>
     </td>
     <td align="center" width="17%">
-      <img src="docs/images/vertical.png" width="76" alt="Lyra 竖排双语歌词：中文直立，英文译文顺时针旋转">
+      <img src="docs/images/vertical.png" width="68" alt="Lyra 竖排双语歌词：中文直立，英文译文顺时针旋转">
       <br><sub>竖排双语混排</sub>
     </td>
   </tr>

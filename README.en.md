@@ -63,11 +63,11 @@ Lyra floats the current line effortlessly over your macOS desktop as you listen.
       <br><sub>Horizontal bilingual: Sky Blue palette + aligned Chinese translation (live capture)</sub>
     </td>
     <td align="center" width="17%">
-      <img src="docs/images/vertical_live.png" width="76" alt="Lyra live capture: Nebula Violet vertical word-by-word Chinese lyrics">
-      <br><sub>Vertical word-sync (live)</sub>
+      <img src="docs/images/vertical_live.png" width="68" alt="Lyra Nebula Violet vertical word-by-word Chinese lyrics">
+      <br><sub>Vertical word-sync</sub>
     </td>
     <td align="center" width="17%">
-      <img src="docs/images/vertical.png" width="76" alt="Lyra vertical bilingual lyrics with upright Chinese and clockwise-rotated English">
+      <img src="docs/images/vertical.png" width="68" alt="Lyra vertical bilingual lyrics with upright Chinese and clockwise-rotated English">
       <br><sub>Vertical bilingual</sub>
     </td>
   </tr>
