@@ -80,6 +80,11 @@ import Testing
     // Seeking or switching lines triggers an immediate redraw.
     overlay.show(current: line, next: nil, elapsed: 4.5)
     #expect(overlay.drawCount == firstCount + 1)
+
+    // Adjusting maxSpanRatio invalidates the render cache and triggers an immediate redraw.
+    overlay.style.maxSpanRatio = 0.45
+    overlay.show(current: line, next: nil, elapsed: 4.51)
+    #expect(overlay.drawCount == firstCount + 2)
     overlay.hide()
 }
 

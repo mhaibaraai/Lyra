@@ -52,7 +52,7 @@ struct VerticalTextLayout {
 
         var atoms: [Atom] = []
         var cursorY = topPad
-        var maxColumnWidth = ceil(pt * 1.16)
+        var maxColumnWidth = ceil(pt * 1.04)
         var i = 0
 
         while i < chars.count {
@@ -105,7 +105,7 @@ struct VerticalTextLayout {
             i += 1
         }
 
-        let totalWidth = ceil(maxColumnWidth) + 4
+        let totalWidth = ceil(maxColumnWidth) + 2
         let totalHeight = ceil(cursorY + bottomPad)
         return VerticalTextLayout(
             atoms: atoms,
