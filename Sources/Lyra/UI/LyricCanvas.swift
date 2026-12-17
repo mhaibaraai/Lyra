@@ -165,7 +165,7 @@ final class LyricCanvas: NSView {
                 elapsed: 0, lightGlass: lightGlass)
         }
 
-        let gap = style.vertical ? max(style.lineSpacing, round(style.size * 0.35)) : style.lineSpacing
+        let gap = style.lineSpacing
         let contentW: CGFloat
         let contentH: CGFloat
         if style.vertical {
@@ -232,7 +232,7 @@ final class LyricCanvas: NSView {
         let padY: CGFloat = style.vertical ? 18 : 11
         let edgeMargin: CGFloat = hasGlass ? (style.vertical ? 28 : (compact ? 24 : 42)) : 16
         let fullLimit = max(40, (style.vertical ? bounds.height : bounds.width) - edgeMargin * 2)
-        let limit = compact ? max(64, fullLimit * min(1, CGFloat(style.maxSpanRatio) / 0.72)) : fullLimit
+        let limit = compact ? max(64, fullLimit * CGFloat(style.maxSpanRatio) / 0.90) : fullLimit
 
         main.configure(
             style.formatted(line), style: style, secondary: false, limit: limit, scale: scale, elapsed: elapsed,
@@ -246,7 +246,7 @@ final class LyricCanvas: NSView {
                 elapsed: 0, lightGlass: lightGlass)
         }
 
-        let gap = style.vertical ? max(style.lineSpacing, round(style.size * 0.35)) : style.lineSpacing
+        let gap = style.lineSpacing
         let first = style.vertical ? main.bounds.width : main.bounds.height
         let second = sub.isEmpty ? 0 : (style.vertical ? subtitle.bounds.width : subtitle.bounds.height) + gap
         let center = style.vertical ? bounds.midX : bounds.midY

@@ -255,6 +255,64 @@ import Testing
     #expect(layout.yOffset(forCharIndex: layout.totalChars) == layout.size.height)
 }
 
+@Test @MainActor func verticalSpacingZeroHasNoForcedGapAndRespondsImmediately() {
+    var style = DesktopStyle()
+    style.vertical = true
+    style.backdrop = .darkGlass
+    style.size = 18
+    style.spacing = 0
+
+    let line = Line(
+        start: 0, end: 5,
+        words: [Word(start: 0, end: 5, text: "Maybe I'mma get a little anxious")],
+        translation: "也许我会有些许忧虑"
+    )
+
+    // 1. Desktop tight-fit layout: spacing 0 must mean 0pt gap between main and subtitle frames.
+    let tightCanvas = LyricCanvas(frame: .zero, blendingMode: .withinWindow)
+    tightCanvas.draw(line, next: nil, elapsed: 2, style: style, tightMaxSpan: 600)
+    let zeroGap = tightCanvas.main.frame.minX - tightCanvas.subtitle.frame.maxX
+    #expect(abs(zeroGap) <= 0.5)
+
+    // Increasing spacing from 0 to 4 must widen the gap by 4pt instead of being swallowed by a floor.
+    style.spacing = 4
+    tightCanvas.draw(line, next: nil, elapsed: 2, style: style, tightMaxSpan: 600)
+    let fourGap = tightCanvas.main.frame.minX - tightCanvas.subtitle.frame.maxX
+    #expect(abs(fourGap - 4) <= 0.5)
+
+    // 2. Preview fixed-bounds layout must match the exact same zero-gap behavior.
+    style.spacing = 0
+    let previewCanvas = LyricCanvas(frame: CGRect(x: 0, y: 0, width: 268, height: 484), blendingMode: .withinWindow)
+    previewCanvas.draw(line, next: nil, elapsed: 2, style: style)
+    let previewZeroGap = previewCanvas.main.frame.minX - previewCanvas.subtitle.frame.maxX
+    #expect(abs(previewZeroGap) <= 0.5)
+}
+
+@Test @MainActor func previewMaxSpanRespondsAcrossFullSliderRange() {
+    var style = DesktopStyle()
+    style.vertical = false
+    style.backdrop = .darkGlass
+    style.size = 18
+    style.rows = .single
+
+    let line = Line(
+        start: 0, end: 5,
+        words: [Word(start: 0, end: 5, text: "风吹过夏夜星光落在窗前")]
+    )
+    let previewCanvas = LyricCanvas(frame: CGRect(x: 0, y: 0, width: 268, height: 484), blendingMode: .withinWindow)
+
+    style.maxSpanRatio = 0.70
+    previewCanvas.draw(line, next: nil, elapsed: 2, style: style)
+    let widthAt70 = previewCanvas.main.bounds.width
+
+    style.maxSpanRatio = 0.90
+    previewCanvas.draw(line, next: nil, elapsed: 2, style: style)
+    let widthAt90 = previewCanvas.main.bounds.width
+
+    // Slider range above 72% must continue widening the preview limit instead of clamping flat.
+    #expect(widthAt90 > widthAt70)
+}
+
 @Test func lyricScheduleIntroAndInterludes() {
     let lines = [
         Line(start: 10, end: 14, words: [Word(start: 10, end: 14, text: "First line")]),
