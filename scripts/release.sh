@@ -189,7 +189,7 @@ generate_release_notes() {
     local feats=() fixes=() perfs=() refactors=() docs=() others=()
     local line subject short_hash clean
 
-    while IFS=$'\t' read -r short_hash subject; do
+    while IFS=$'\t' read -r short_hash subject || [[ -n "${short_hash:-}" ]]; do
         [[ -z "$subject" ]] && continue
         if [[ "$subject" =~ ^chore\(release\): ]]; then
             continue
@@ -219,7 +219,7 @@ generate_release_notes() {
                 others+=("- ${subject} (${short_hash})")
                 ;;
         esac
-    done < <(git log ${range:+"$range"} --no-merges --pretty=format:'%h%x09%s')
+    done < <(git log ${range:+"$range"} --no-merges --pretty=tformat:'%h%x09%s')
 
     local printed=false
     print_group() {
