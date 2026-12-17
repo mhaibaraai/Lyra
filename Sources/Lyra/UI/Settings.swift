@@ -262,6 +262,8 @@ struct GeneralSettings: View {
                 Text("按输出设备分别保存。正值让歌词延后，负值让歌词提前。")
             }.disabled(!output.available)
 
+            UpdateSettings()
+
             Section {
                 Button("恢复默认通用设置") { model.style.resetGeneral() }
                     .disabled(model.style.isDefaultGeneral)

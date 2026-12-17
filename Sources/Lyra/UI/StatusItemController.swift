@@ -5,6 +5,7 @@ import SwiftUI
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
+    private let updateItem = UpdateService.shared.menuItem()
     private let statusLine = NSMenuItem(title: "等待播放…", action: nil, keyEquivalent: "")
     private let offsetLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var settingsWindow: NSWindow?
@@ -47,6 +48,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         attach(reloadItem)
         menu.addItem(.separator())
         attach(NSMenuItem(title: "设置…", action: #selector(settings), keyEquivalent: ","))
+        menu.addItem(updateItem)
         attach(NSMenuItem(title: "退出 Lyra", action: #selector(quit), keyEquivalent: "q"))
 
         item.button?.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "Lyra")
@@ -124,6 +126,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        updateItem.title = UpdateService.shared.title
+        updateItem.isEnabled = UpdateService.shared.canCheck
         let hasTrack = engine.hasTrack
         toggleItem.state = engine.overlayEnabled ? .on : .off
         lockItem.state = engine.desktop.style.locked ? .on : .off

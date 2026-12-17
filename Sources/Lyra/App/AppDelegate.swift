@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.engine = engine
         self.statusController = status
         installMainMenu(status: status)
+        UpdateService.shared.start()
         engine.start()
     }
 
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+        appMenu.addItem(UpdateService.shared.menuItem())
         appMenu.addItem(.separator())
         appMenu.addItem(
             NSMenuItem(title: "退出 Lyra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))

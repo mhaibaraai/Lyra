@@ -10,7 +10,7 @@
 
 [![Platform](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](https://github.com/mhaibaraai/Lyra)
 [![Architecture](https://img.shields.io/badge/Arch-Apple%20Silicon%20%2B%20Intel-6366F1)](https://github.com/mhaibaraai/Lyra/releases)
-[![Swift](https://img.shields.io/badge/Swift-6%20%C2%B7%20Zero%20Deps-F05138?logo=swift&logoColor=white)](Package.swift)
+[![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
 [![CI](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml/badge.svg)](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/mhaibaraai/Lyra?color=38BDF8)](https://github.com/mhaibaraai/Lyra/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg)](LICENSE)
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <sub>Built with Swift 6 & native macOS frameworks, zero third-party dependencies · Word-by-word karaoke · Horizontal & vertical CJK · 8 concurrent sources</sub>
+  <sub>Built with Swift 6 & native macOS frameworks · Word-by-word karaoke · Horizontal & vertical CJK · 8 concurrent sources</sub>
 </p>
 
 Lyra floats the current line effortlessly over your macOS desktop as you listen. Words illuminate smoothly in time with the vocals when word-level timing is available, and fall back gracefully to line-by-line sync otherwise. The second line automatically shows a translation when present, or previews the next line so you can sing along. Pause and the overlay fades out; seek and it snaps right back; during long intros or instrumental breaks it steps out of the way and cues the vocals with three gentle dots.
@@ -34,7 +34,7 @@ Lyra floats the current line effortlessly over your macOS desktop as you listen.
 
 ## Highlights
 
-- **Pure Native, Zero Dependencies**: Written in Swift 6 using AppKit, SwiftUI, and CoreAnimation — no Electron, no third-party Swift packages. Ships as a lightweight Universal binary for Apple Silicon and Intel.
+- **Pure Native**: Written in Swift 6 using AppKit, SwiftUI, and CoreAnimation — with Sparkle 2 for software updates. Ships as a lightweight Universal binary for Apple Silicon and Intel.
 - **Word-by-Word Karaoke & Smart Second Line**: Smooth progressive word highlight; configure the second line as Auto, Next Line, Translation, or Single Line.
 - **Horizontal & True Vertical CJK Layout**: Drag anywhere, lock to let clicks pass through, and remember horizontal and vertical coordinates independently per display. Vertical mode keeps CJK and Hangul upright while rotating Latin words clockwise, with built-in Simplified / Traditional / Original Chinese conversion (automatically skipping Japanese Kana).
 - **8 Concurrent Sources + Cross-Source Translation Alignment**: Queries AMLL TTML DB, Kugou (KRC), NetEase (YRC), QQ Music (QRC), Kuwo (LRCX), LRCLIB, VIBE, and PetitLyrics in parallel, ranking candidates by metadata accuracy, timing precision, word sync, and translations. When a word-timed lyric lacks a Chinese translation, Lyra aligns matching lines from another source while preserving original word timing (**no machine translation**).
@@ -48,7 +48,7 @@ Lyra floats the current line effortlessly over your macOS desktop as you listen.
 | --- | --- |
 | **[LyricsX](https://github.com/MxIris-LyricsX-Project/LyricsX)** | A long-standing classic (now maintained via community forks) offering broad player support, menu-bar lyrics, and extensions like desktop widgets and AI translation. |
 | **[Lyrimuse](https://github.com/Yudaotor/lyrimuse)** | A feature-rich all-in-one suite supporting 25+ players (including web players), 16 sources, 5 display surfaces (lyrics window, notch capsule, Touch Bar, etc.), and Last.fm scrobbling/stats. |
-| **Lyra** | **Focused, lightweight, zero-dependency native overlay**: built with Swift 6 exclusively for Apple Music & Spotify desktop apps, prioritizing smooth word-by-word karaoke, **true vertical CJK typography**, cross-source human translation alignment (no machine translation), per-output-device latency sync, and unobtrusive full-screen/screenshot hiding. |
+| **Lyra** | **Focused, lightweight, native overlay**: built with Swift 6 exclusively for Apple Music & Spotify desktop apps, prioritizing smooth word-by-word karaoke, **true vertical CJK typography**, cross-source human translation alignment (no machine translation), per-output-device latency sync, and unobtrusive full-screen/screenshot hiding. |
 
 ---
 
@@ -132,8 +132,12 @@ open build/Lyra.app
 2. Click the music note icon in the menu bar. Press <kbd>⌘</kbd> + <kbd>,</kbd> for Settings (设置) and <kbd>⌘</kbd> + <kbd>Q</kbd> to quit.
 3. To reposition lyrics, uncheck Lock Position (锁定位置), drag the overlay where you like, and lock it again to restore click-through.
 
+### Software Updates
+
+Choose Check for Updates… (检查更新…) from the menu bar, or configure options under Settings → General → Software Updates (设置 → 通用 → 软件更新). By default, Lyra checks GitHub once a day for stable releases without sending any playback or personal data. Automatic download and install on quit is off by default and requires your confirmation. Homebrew installations also support in-app updates; older versions without an update menu only need one manual upgrade.
+
 > [!TIP]
-> **Prefer strictly local / offline lyrics?** Pause playback before opening Lyra, go to Settings → Library (设置 → 曲库), switch off all online sources, then resume playback. All 8 sources are enabled by default. See [Privacy & Local Storage](#privacy--local-storage).
+> **Prefer strictly local / offline lyrics?** Pause playback before opening Lyra, go to Settings → Library (设置 → 曲库) to disable all online sources, and turn off automatic update checks under Settings → General → Software Updates (设置 → 通用 → 软件更新). All 8 sources are enabled by default. See [Privacy & Local Storage](#privacy--local-storage).
 
 ---
 
@@ -196,6 +200,7 @@ Third-party endpoints may change over time. Toggle individual sources, drag to r
 ```bash
 # Run offline unit tests
 swift test
+python3 -B -m unittest discover -s scripts
 
 # Build release binary
 swift build -c release
@@ -219,7 +224,7 @@ bash scripts/release.sh patch           # Bump patch (also supports minor / majo
 bash scripts/release.sh 0.1.0 --dry-run # Dry run without modifying git history or pushing
 ```
 
-Pushing a `vX.Y.Z` tag triggers GitHub Actions to publish the GitHub Release and automatically update `Casks/lyra.rb` in `mhaibaraai/homebrew-tap` when `HOMEBREW_TAP_TOKEN` is configured.
+Pushing a `vX.Y.Z` tag triggers GitHub Actions to verify the previous appcast, sign and verify both the archive and the new `appcast.xml` with the `SPARKLE_PRIVATE_KEY` repository secret (paired with `SUPublicEDKey` in `Info.plist`), and publish the GitHub Release; when `HOMEBREW_TAP_TOKEN` is configured, it also updates `Casks/lyra.rb` in `mhaibaraai/homebrew-tap`. Published release assets should not be overwritten — bump both version and build number for any follow-up fix.
 
 ---
 

@@ -303,13 +303,14 @@ tmp_changelog="$(mktemp)"
 mv "$tmp_changelog" CHANGELOG.md
 
 echo "-> 校验 Swift 格式、脚本语法与 Info.plist..."
-swift format lint --strict -r Sources Tests Package.swift
+swift format lint --strict -r Sources Tests Package.swift scripts/verify-update.swift
 for script in scripts/*.sh; do
     bash -n "$script"
 done
 plutil -lint Resources/Info.plist
 
 echo "-> 运行离线测试..."
+python3 -B -m unittest discover -s scripts
 swift test -Xswiftc -warnings-as-errors
 
 echo "-> 构建通用安装包并校验..."

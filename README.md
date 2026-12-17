@@ -10,7 +10,7 @@
 
 [![Platform](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](https://github.com/mhaibaraai/Lyra)
 [![Architecture](https://img.shields.io/badge/Arch-Apple%20Silicon%20%2B%20Intel-6366F1)](https://github.com/mhaibaraai/Lyra/releases)
-[![Swift](https://img.shields.io/badge/Swift-6%20%C2%B7%20Zero%20Deps-F05138?logo=swift&logoColor=white)](Package.swift)
+[![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
 [![CI](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml/badge.svg)](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/mhaibaraai/Lyra?color=38BDF8)](https://github.com/mhaibaraai/Lyra/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg)](LICENSE)
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <sub>使用 Swift 6 与 macOS 原生框架构建，零第三方依赖 · 逐字卡拉 OK · 横竖排双模式 · 8 源并发匹配与跨源译文对齐</sub>
+  <sub>使用 Swift 6 与 macOS 原生框架构建 · 逐字卡拉 OK · 横竖排双模式 · 8 源并发匹配与跨源译文对齐</sub>
 </p>
 
 播放音乐时，Lyra 将当前歌词轻盈地悬浮在桌面上：支持逐字时间轴时随人声平滑点亮，仅含行级时间时逐句切换；第二行自动优先展示译文，无译文时提前预告下一句。暂停即淡出，拖动进度即重对齐；短暂停顿保留上一句，遇到长前奏或间奏则自动隐去，开唱前以三枚渐进圆点轻声提示。
@@ -31,7 +31,7 @@
 
 ## 核心特色
 
-- **纯原生零依赖**：完全基于 Swift 6、AppKit、SwiftUI 与 CoreAnimation 编写，无 Electron、无第三方 Swift 包依赖；提供 Apple Silicon + Intel 通用二进制，轻量省电。
+- **原生界面**：完全基于 Swift 6、AppKit、SwiftUI 与 CoreAnimation 编写，使用 Sparkle 2 管理软件更新；提供 Apple Silicon + Intel 通用二进制，轻量省电。
 - **逐字点亮与智能双行**：原生渲染卡拉 OK 逐字进度；第二行可在「自动 / 下一句 / 译文 / 单行」间切换，外语歌曲优先双语对照，中文歌曲顺滑预告下句。
 - **横排与真·竖排排版**：自由拖拽定位、锁定后鼠标穿透，每块显示器独立记忆横排与竖排坐标。竖排模式下中日韩汉字直立、英文单词顺时针旋转；内置简繁转换（自动跳过日文假名行）。
 - **8 源并发匹配与跨源补译**：内置 AMLL 社区曲库、酷狗、网易云、QQ 音乐、酷我、LRCLIB、VIBE 与 PetitLyrics，并发查询并综合时间轴精度、逐字进度与译文质量择优。若逐字版缺少中文译文，自动对齐另一来源原文并借用译文，保留原始逐字时间（**不做机器翻译**）。
@@ -47,7 +47,7 @@
 | --- | --- |
 | **[LyricsX](https://github.com/MxIris-LyricsX-Project/LyricsX)** | 经典老牌应用（现由社区分支维护），功能扎实，支持多播放器、菜单栏歌词与桌面小组件/AI 翻译等扩展。 |
 | **[Lyrimuse](https://github.com/Yudaotor/lyrimuse)** | 大而全的全能型方案，覆盖 25+ 播放器（含网页端）、16 源、五种展示形态（歌词窗口、灵动岛胶囊、Touch Bar 等）及 Last.fm 统计。 |
-| **Lyra** | **轻巧、克制的纯原生悬浮歌词**：Swift 6 零第三方依赖，专注 Apple Music 与 Spotify 桌面端，把逐字卡拉 OK、**真·竖排 CJK 排版**、8 源跨源补译（非机翻）、按音频输出设备微调延时与全屏/截图自动避让做到开箱即用。 |
+| **Lyra** | **轻巧、克制的纯原生悬浮歌词**：Swift 6，专注 Apple Music 与 Spotify 桌面端，把逐字卡拉 OK、**真·竖排 CJK 排版**、8 源跨源补译（非机翻）、按音频输出设备微调延时与全屏/截图自动避让做到开箱即用。 |
 
 ---
 
@@ -131,8 +131,12 @@ open build/Lyra.app
 2. 点击顶部菜单栏的音符图标打开菜单：按 <kbd>⌘</kbd> + <kbd>,</kbd> 打开设置，按 <kbd>⌘</kbd> + <kbd>Q</kbd> 退出。
 3. 需要调整位置时，在菜单中取消「锁定位置」，拖动歌词到屏幕理想区域后再重新锁定即可恢复鼠标穿透。
 
+### 软件更新
+
+在菜单栏选择「检查更新…」，或在「设置 → 通用 → 软件更新」中管理更新选项。Lyra 默认每天向 GitHub 检查一次正式版（仅核对版本，不发送任何播放或个人数据），「自动下载并在退出时安装」默认关闭，需要确认后才安装。通过 Homebrew 安装的用户同样支持应用内更新；不含更新入口的旧版本手动升级一次即可接入。
+
 > [!TIP]
-> **只想使用本地歌词、完全不联网？** 先暂停播放器再打开 Lyra，进入「设置 → 曲库」关闭全部在线来源后再开始播放。默认开启全部 8 个在线来源，详见 [隐私与本地存储](#隐私与本地存储)。
+> **只想使用本地歌词、完全不联网？** 先暂停播放器再打开 Lyra，进入「设置 → 曲库」关闭全部在线来源，并在「设置 → 通用 → 软件更新」关闭自动检查更新。默认开启全部 8 个在线来源，详见 [隐私与本地存储](#隐私与本地存储)。
 
 ---
 
@@ -195,6 +199,7 @@ Lyra **不读取**播放器账号与浏览器登录态，**不上报**任何使�
 ```bash
 # 运行全部离线单元测试
 swift test
+python3 -B -m unittest discover -s scripts
 
 # 构建 Release 版本
 swift build -c release
@@ -218,7 +223,7 @@ bash scripts/release.sh patch           # 修订号 +1（支持 minor / major / 
 bash scripts/release.sh 0.1.0 --dry-run # 本地演练，不提交也不推送
 ```
 
-推送 `vX.Y.Z` 标签后，GitHub Actions 会自动验证并发布 GitHub Release，同时在配置了 `HOMEBREW_TAP_TOKEN` 时自动更新 `mhaibaraai/homebrew-tap` 中的 `Casks/lyra.rb`。
+推送 `vX.Y.Z` 标签后，GitHub Actions 会校验上一版更新清单、使用仓库 Secret `SPARKLE_PRIVATE_KEY`（与 `Info.plist` 中的 `SUPublicEDKey` 配对）对安装包与 `appcast.xml` 进行 EdDSA 签名并核验，再发布 GitHub Release；若已配置 `HOMEBREW_TAP_TOKEN`，还会自动更新 `mhaibaraai/homebrew-tap` 中的 `Casks/lyra.rb`。已发布的版本资产不应覆盖，如需修正请递增版本号和构建号重新发版。
 
 ---
 

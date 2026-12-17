@@ -9,23 +9,38 @@ case "$config" in
     *) echo "用法：bash scripts/bundle.sh [debug|release]" >&2; exit 2 ;;
 esac
 
+args+=(-Xlinker -rpath -Xlinker "@executable_path/../Frameworks")
 app="build/Lyra.app"
 plutil -lint Resources/Info.plist
 swift build "${args[@]}"
 bin="$(swift build "${args[@]}" --show-bin-path)/Lyra"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$bin" "$app/Contents/MacOS/Lyra"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+ditto "$(dirname "$bin")/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+for component in Sparkle Autoupdate Updater.app XPCServices/Downloader.xpc XPCServices/Installer.xpc; do
+    if [[ ! -e "$sparkle/$component" ]]; then
+        echo "Sparkle.framework 缺少必需组件：$component" >&2
+        exit 1
+    fi
+done
+otool -l "$app/Contents/MacOS/Lyra" | grep -F "@executable_path/../Frameworks" >/dev/null
+otool -L "$app/Contents/MacOS/Lyra" | grep -F "@rpath/Sparkle.framework/" >/dev/null
 codesign --force --sign - "$app"
-codesign --verify --strict --verbose=2 "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
 if [[ "$config" == release ]]; then
-    archs="$(lipo -archs "$app/Contents/MacOS/Lyra")"
-    for arch in arm64 x86_64; do
-        if [[ " $archs " != *" $arch "* ]]; then
-            echo "缺少 $arch 架构，实际构建为 $archs。" >&2
-            exit 1
-        fi
+    for binary in "$app/Contents/MacOS/Lyra" "$sparkle/Sparkle"; do
+        archs="$(lipo -archs "$binary")"
+        for arch in arm64 x86_64; do
+            if [[ " $archs " != *" $arch "* ]]; then
+                echo "$binary 缺少 $arch 架构，实际构建为 $archs。" >&2
+                exit 1
+            fi
+        done
     done
 fi
 echo "已生成 $app"
