@@ -24,5 +24,19 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Lyra 需要读取 Apple Music 或 Spotify 的歌曲信息和播放进度，用来同步歌词。</string>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/mhaibaraai/Lyra/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>Q/y0ie/at1V/c7QMw6NWcq+cVIn70errvXWLdqHHH+Y=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

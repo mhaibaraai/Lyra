@@ -25,7 +25,8 @@ jobs:
       - name: Check source and scripts
         run: |
           swift --version
-          swift format lint --strict -r Sources Tests Package.swift
+          python3 -B -m unittest discover -s scripts
+          swift format lint --strict -r Sources Tests Package.swift scripts/verify-update.swift
           for script in scripts/*.sh; do bash -n "$script"; done
           plutil -lint Resources/Info.plist
       - name: Run offline tests
@@ -34,7 +35,34 @@ jobs:
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/package.sh "$TAG"
+      - name: Retrieve previous stable feed
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$previous" != v0.1.0 ]]; then
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" -p appcast.xml -O build/previous.xml
+          fi
+          echo "PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
+      - name: Sign and verify Sparkle update
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: python3 scripts/appcast.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: Lyra-macOS
+          path: |
+            build/Lyra-*-macOS-universal.zip
+            build/Lyra-*-macOS-universal.zip.sha256
+            build/appcast.xml
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
         with:
           name: Lyra-macOS
           path: |
@@ -82,25 +110,11 @@ jobs:
           fi
 
           footer="macOS 14+ · Apple silicon & Intel · Ad hoc signed, not notarized."
-          if [[ -s "$notes_file" ]]; then
-            printf '\n---\n%s\n' "$footer" >> "$notes_file"
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Lyra ${version}" --notes-file "$notes_file"
-              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" "${archive}.sha256"
-            else
-              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-                --title "Lyra ${version}" --notes-file "$notes_file" \
-                "$archive" "${archive}.sha256"
-            fi
-          else
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$archive" "${archive}.sha256"
-            else
-              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-                --title "Lyra ${version}" --generate-notes --notes "$footer" \
-                "$archive" "${archive}.sha256"
-            fi
-          fi
+          test -s dist/appcast.xml
+          printf '\n---\n%s\n' "$footer" >> "$notes_file"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Lyra ${version}" --notes-file "$notes_file" \
+            "$archive" "${archive}.sha256" dist/appcast.xml
       - name: Render Homebrew Cask
         env:
           VERSION: ${{ steps.publish.outputs.version }}
