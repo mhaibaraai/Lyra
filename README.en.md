@@ -1,130 +1,227 @@
-<h1 align="center">Lyra</h1>
+<div align="center">
 
-<p align="center">Desktop lyrics for Apple Music and Spotify on macOS</p>
-<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+<img src="docs/images/app-icon.png" width="112" alt="Lyra icon">
+
+# Lyra
+
+**Native macOS desktop lyrics for Apple Music & Spotify**
+
+[简体中文](README.md) · **English**
+
+[![Platform](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](https://github.com/mhaibaraai/Lyra)
+[![Architecture](https://img.shields.io/badge/Arch-Apple%20Silicon%20%2B%20Intel-6366F1)](https://github.com/mhaibaraai/Lyra/releases)
+[![Swift](https://img.shields.io/badge/Swift-6%20%C2%B7%20Zero%20Deps-F05138?logo=swift&logoColor=white)](Package.swift)
+[![CI](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml/badge.svg)](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/mhaibaraai/Lyra?color=38BDF8)](https://github.com/mhaibaraai/Lyra/releases/latest)
+
+</div>
 
 <p align="center">
-  <img src="docs/images/lyrics.png" width="656" alt="A floating lyric with words highlighted in green as they are sung and an English translation underneath">
+  <img src="docs/images/lyrics.png" width="660" alt="Lyra horizontal desktop lyrics with word-by-word karaoke highlight and English translation underneath">
 </p>
 
-Lyra floats the current line over your desktop. Words light up as you hear them when the lyrics include word timing. Otherwise, the display advances one line at a time. The second line shows a translation when available, or the next lyric so you can sing along.
+<p align="center">
+  <sub>Built with Swift 6 & native macOS frameworks, zero third-party dependencies · Word-by-word karaoke · Horizontal & vertical CJK · 8 concurrent sources</sub>
+</p>
 
-Pause and the lyrics fade out. Seek and they follow. The last line stays visible through short breaks. During a longer intro or instrumental break, Lyra steps out of the way and shows three dots just before the vocals return.
+Lyra floats the current line effortlessly over your macOS desktop as you listen. Words illuminate smoothly in time with the vocals when word-level timing is available, and fall back gracefully to line-by-line sync otherwise. The second line automatically shows a translation when present, or previews the next line so you can sing along. Pause and the overlay fades out; seek and it snaps right back; during long intros or instrumental breaks it steps out of the way and cues the vocals with three gentle dots.
 
-## Get started
+> [!NOTE]
+> The app's UI is currently in Simplified Chinese. English equivalents for key menu and settings labels are provided below.
 
-You'll need **macOS 14 or later** and the **Music or Spotify desktop app**. Web players aren't supported. Lyra uses Swift 6 and native macOS frameworks, with no third-party package dependencies. The app interface is in Simplified Chinese.
+---
 
-1. Install via Homebrew (recommended):
+## Highlights
 
-   ```bash
-   brew install --cask mhaibaraai/tap/lyra
-   ```
+- **Pure Native, Zero Dependencies**: Written in Swift 6 using AppKit, SwiftUI, and CoreAnimation — no Electron, no third-party Swift packages. Ships as a lightweight Universal binary for Apple Silicon and Intel.
+- **Word-by-Word Karaoke & Smart Second Line**: Smooth progressive word highlight; configure the second line as Auto, Next Line, Translation, or Single Line.
+- **Horizontal & True Vertical CJK Layout**: Drag anywhere, lock to let clicks pass through, and remember horizontal and vertical coordinates independently per display. Vertical mode keeps CJK and Hangul upright while rotating Latin words clockwise, with built-in Simplified / Traditional / Original Chinese conversion (automatically skipping Japanese Kana).
+- **8 Concurrent Sources + Cross-Source Translation Alignment**: Queries AMLL TTML DB, Kugou (KRC), NetEase (YRC), QQ Music (QRC), Kuwo (LRCX), LRCLIB, VIBE, and PetitLyrics in parallel, ranking candidates by metadata accuracy, timing precision, word sync, and translations. When a word-timed lyric lacks a Chinese translation, Lyra aligns matching lines from another source while preserving original word timing (**no machine translation**).
+- **Precision Sync & Per-Device Latency**: Fine-tune individual tracks in `±0.1 s` steps, and calibrate each audio output device in `±10 ms` steps (ideal when switching between Bluetooth headphones and speakers). Both offsets combine automatically.
+- **Cross-Player Sharing & Local Lock**: A local recording index lets Apple Music and Spotify share cached lyrics and offsets for the same track. Manually search with bilingual previews and lock your pick, or import local LRC, Enhanced LRC, YRC, KRC, or TTML files (up to 2 MB).
+- **Thoughtful Desktop Etiquette**: Automatically hides in full-screen apps and during screenshots (enabled by default). Choose Dark Glass, System Adaptive Glass, or Borderless with adjustable text shadow, plus 6 curated palettes and custom colors. Configure hover behavior (Show Control Bar / Fade Out / None), and even hide the menu bar icon while keeping full control via the hover bar.
 
-   Builds use an ad hoc signature and are not notarized by Apple. If macOS blocks the first launch, run `xattr -dr com.apple.quarantine "/Applications/Lyra.app"` or pass `--no-quarantine` when installing.
+### How Lyra Compares to LyricsX & Lyrimuse
 
-   Or build locally from source (requires Xcode or Command Line Tools with Swift 6):
+| App | Focus & Strengths |
+| --- | --- |
+| **[LyricsX](https://github.com/MxIris-LyricsX-Project/LyricsX)** | A long-standing classic (now maintained via community forks) offering broad player support, menu-bar lyrics, and extensions like desktop widgets and AI translation. |
+| **[Lyrimuse](https://github.com/Yudaotor/lyrimuse)** | A feature-rich all-in-one suite supporting 25+ players (including web players), 16 sources, 5 display surfaces (lyrics window, notch capsule, Touch Bar, etc.), and Last.fm scrobbling/stats. |
+| **Lyra** | **Focused, lightweight, zero-dependency native overlay**: built with Swift 6 exclusively for Apple Music & Spotify desktop apps, prioritizing smooth word-by-word karaoke, **true vertical CJK typography**, cross-source human translation alignment (no machine translation), per-output-device latency sync, and unobtrusive full-screen/screenshot hiding. |
 
-   ```bash
-   bash scripts/bundle.sh
-   open build/Lyra.app
-   ```
+---
 
-2. Play a song. When macOS asks, allow Lyra to read playback information from your player.
-3. Click the music note in the menu bar. Use <kbd>⌘</kbd> + <kbd>,</kbd> for Settings (设置) and <kbd>⌘</kbd> + <kbd>Q</kbd> to quit.
+## Screenshots
 
-> **Prefer local lyrics only?** Pause playback before opening Lyra. Under Settings → Library (设置 → 曲库), switch off every online source, then resume playback. All eight sources are enabled by default. [See what leaves your Mac](#privacy-and-storage).
-
-## Make it fit your desktop
+### Live Desktop Overlay: Horizontal & Vertical
 
 <table>
-<tr>
-<td width="17%" align="center"><img src="docs/images/vertical.png" width="92" alt="Vertical lyrics with upright Chinese characters and a rotated English translation"></td>
-<td><img src="docs/images/appearance.png" width="740" alt="Appearance settings with a live preview alongside layout, alignment and font options"></td>
-</tr>
+  <tr>
+    <td align="center" width="66%">
+      <img src="docs/images/lyrics_live.png" width="460" alt="Lyra live capture: horizontal bilingual lyrics in Sky Blue on Apple Music">
+      <br><sub>Horizontal bilingual: Sky Blue palette + aligned Chinese translation (live capture)</sub>
+    </td>
+    <td align="center" width="17%">
+      <img src="docs/images/vertical_live.png" width="76" alt="Lyra live capture: Nebula Violet vertical word-by-word Chinese lyrics">
+      <br><sub>Vertical word-sync (live)</sub>
+    </td>
+    <td align="center" width="17%">
+      <img src="docs/images/vertical.png" width="76" alt="Lyra vertical bilingual lyrics with upright Chinese and clockwise-rotated English">
+      <br><sub>Vertical bilingual</sub>
+    </td>
+  </tr>
 </table>
 
-- **Place the lyrics where you want them.** Turn off Lock Position (锁定位置), drag the lyrics, then lock them again to let clicks pass through. Lyra remembers horizontal and vertical positions separately for each display.
-- **Choose how to read.** In Appearance (外观), adjust the direction, alignment, wrapping width, font and Chinese script. In vertical mode, Chinese and Korean stay upright while English words rotate clockwise. The second line can show a translation, the next lyric, switch automatically or stay off.
-- **Match your wallpaper.** Preview six palettes or your own colors on light and dark backgrounds. Use a dark pill, follow the system appearance or remove the background and adjust the text shadow.
-- **Keep controls nearby.** Under General (通用), hide lyrics in full screen or choose what happens on hover. If you hide the menu bar icon, hover over the lyrics to access the controls. When no lyrics are visible, reopen Lyra to reach Settings.
+### Settings: Live Preview & Fine-Grained Control
 
 <p align="center">
-  <a href="docs/images/general.png"><img src="docs/images/general.png" width="48%" alt="General settings for hover behavior, full screen, screenshots and displays"></a>
-  <a href="docs/images/library.png"><img src="docs/images/library.png" width="48%" alt="Library settings with eight sources that can be reordered or switched off individually"></a>
+  <img src="docs/images/appearance.png" width="720" alt="Appearance settings with live light/dark preview alongside layout, font, and palette controls">
+</p>
+<p align="center">
+  <sub>Appearance (外观): live preview on dark & light backgrounds alongside orientation, second-line, typography, and 6 color palettes</sub>
 </p>
 
-These macOS window captures show Lyra running with sample lyrics in both orientations.
+<p align="center">
+  <a href="docs/images/general.png"><img src="docs/images/general.png" width="48%" alt="General settings for hover behavior, full-screen hide, screenshot hide, display picker, and audio sync"></a>
+  <a href="docs/images/library.png"><img src="docs/images/library.png" width="48%" alt="Library settings with 8 toggleable and reorderable lyrics sources"></a>
+</p>
+<p align="center">
+  <sub>Left: General (通用) — hover actions, full-screen & screenshot hiding, multi-display & audio sync · Right: Library (曲库) — 8 toggleable, drag-to-reorder sources</sub>
+</p>
 
-## Find the right version and timing
+---
 
-| What you hear | What to do |
+## Installation & Getting Started
+
+**Requirements**: **macOS 14 (Sonoma) or later**, and the **Apple Music** or **Spotify desktop app** (web players are not supported).
+
+### Option 1: Homebrew (Recommended)
+
+```bash
+brew install --cask mhaibaraai/tap/lyra
+```
+
+> [!NOTE]
+> Builds are ad hoc signed and not notarized by Apple. If macOS Gatekeeper blocks the first launch, clear the quarantine attribute on Lyra:
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/Lyra.app"
+> ```
+> Or pass `--no-quarantine` when installing with Homebrew.
+
+### Option 2: Download from GitHub Releases
+
+1. Grab `Lyra-*-macOS-universal.zip` (Apple Silicon & Intel) from [Latest Release](https://github.com/mhaibaraai/Lyra/releases/latest).
+2. Unzip and move `Lyra.app` into `/Applications`.
+3. If blocked on first launch, run `xattr -dr com.apple.quarantine "/Applications/Lyra.app"`.
+
+### Option 3: Build from Source
+
+Requires Xcode or Command Line Tools with Swift 6:
+
+```bash
+git clone https://github.com/mhaibaraai/Lyra.git
+cd Lyra
+bash scripts/bundle.sh
+open build/Lyra.app
+```
+
+### First Run
+
+1. Launch Lyra and play a song in Apple Music or Spotify. When macOS prompts, grant Automation permission so Lyra can read playback info.
+2. Click the music note icon in the menu bar. Press <kbd>⌘</kbd> + <kbd>,</kbd> for Settings (设置) and <kbd>⌘</kbd> + <kbd>Q</kbd> to quit.
+3. To reposition lyrics, uncheck Lock Position (锁定位置), drag the overlay where you like, and lock it again to restore click-through.
+
+> [!TIP]
+> **Prefer strictly local / offline lyrics?** Pause playback before opening Lyra, go to Settings → Library (设置 → 曲库), switch off all online sources, then resume playback. All 8 sources are enabled by default. See [Privacy & Local Storage](#privacy--local-storage).
+
+---
+
+## Everyday Scenarios & Troubleshooting
+
+| Situation | What to do |
 | --- | --- |
-| A cover or live version got matched instead | Open Search (搜索并选择歌词). Edit the title or artist, compare albums, timing and bilingual previews, then choose Use and Lock (使用并锁定). |
-| You have a better file | Choose Import and Lock (导入并锁定歌词). Lyra saves a local copy of LRC, enhanced LRC, YRC, KRC or TTML files up to 2 MB. |
-| You want automatic matching back | Choose Unlock and Fetch Again (解除锁定并重新获取). For an unlocked song, Fetch Again (重新获取歌词) skips the automatic cache. |
-| One song is out of sync | Move that song's lyrics earlier (歌词提前) or later (歌词延后) in 0.1-second steps from the menu. |
-| Every song is off after switching headphones | Under General → Audio Sync (通用 → 音频同步), adjust the output device in 10 ms steps. Positive values delay the lyrics, negative values advance them. This combines with the song offset. |
-| Lyra keeps waiting for playback | Check System Settings → Privacy & Security → Automation. A new local ad hoc signature after a rebuild may require permission again. |
+| Matched a cover, live, or wrong version | Open Search (搜索并选择歌词). Edit the title or artist, compare albums, word-sync badges, and bilingual previews, then click Use and Lock (使用并锁定). |
+| You have a better local lyric file | Choose Import and Lock (导入并锁定歌词). Supports LRC, Enhanced LRC, YRC, KRC, and TTML up to 2 MB; Lyra keeps a local copy. |
+| Want automatic matching back | Choose Unlock and Fetch Again (解除锁定并重新获取). For unlocked tracks, Fetch Again (重新获取歌词) bypasses the automatic cache. |
+| One track is slightly ahead or behind | Use Earlier 0.1s (歌词提前 0.1 秒) or Later 0.1s (歌词延后 0.1 秒) in the menu, or Reset Offset (重置时间偏移). |
+| Every track is off on Bluetooth headphones | Go to General → Audio Sync (通用 → 音频同步) and tune the output device in 10 ms steps (positive delays, negative advances). Combines with per-track offset. |
+| Stuck on "Waiting for playback" (等待播放…) | Check System Settings → Privacy & Security → Automation. Rebuilding with a new local ad hoc signature may require re-granting permission. |
 
-## How matching works
+---
 
-Lyra first checks your locked copy, then timed lyrics supplied by Music, then the automatic cache. A hit during normal playback avoids an online search. Music doesn't always expose the scrolling lyrics you see in its own app. For Spotify, Lyra can look up a track directly in the AMLL community catalog by Spotify ID.
+## How Matching Works
 
-When needed, Lyra queries enabled sources concurrently and compares metadata, timing, word synchronization and translations. Your source order breaks close ties. If a word-timed version lacks a Chinese translation, Lyra can align matching lines from another source and keep the original word timing. **Lyra does not generate translations.**
+Lyra checks sources in this order and skips network requests whenever a local match hits during normal playback:
 
-Lyra skips recognized podcasts, ads and instrumental tracks. Unmarked content may still be queried. Automatic matches containing only an instrumental notice are hidden.
+1. **Manually locked / imported local copy** (highest priority)
+2. **Embedded synced lyrics from Apple Music** (note: scrolling lyrics visible inside Music.app are not always exposed to external apps)
+3. **Automatic local cache** (shared across Apple Music & Spotify)
+4. **8 concurrent online sources** (Spotify tracks can look up AMLL community lyrics directly by Spotify ID)
 
-## Privacy and storage
+When querying online, Lyra scores candidates on metadata accuracy, timing coverage, word-level sync, and translation quality, using your Library order to break close ties. Recognized podcasts, ads, and instrumental tracks are skipped automatically, and automatic matches containing only an instrumental notice are hidden.
 
-Lyra doesn't read player account details or browser sessions, and it sends no usage analytics. Online sources receive the information needed to look up a track. Changing sources stops the previous queries. Requests already sent cannot be recalled.
+---
+
+## Privacy & Local Storage
+
+Lyra **never reads** player accounts or browser sessions and **sends no telemetry or analytics**. Online sources receive only the minimal track metadata required for lookup; changing source settings cancels in-flight requests immediately.
 
 <details>
-<summary>All eight sources, their hosts and the information sent</summary>
+<summary>View all 8 online sources, hosts, and lookup fields</summary>
 
-| Source | Hosts | Lookup information |
-| --- | --- | --- |
-| [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) | fastly.jsdelivr.net, cdn.jsdelivr.net, raw.githubusercontent.com, api.amll.dev | Spotify track ID, or a catalog download followed by a local match and a request for the selected file |
-| Kugou | songsearch.kugou.com, krcs.kugou.com, lyrics.kugou.com | Title, artist, duration, track hash and lyric ID |
-| NetEase Cloud Music | music.163.com | Title, artist and track ID |
-| QQ Music | c.y.qq.com, shc.y.qq.com, i.y.qq.com | Title, artist and track ID |
-| Kuwo | search.kuwo.cn, kuwo.cn, mlyric.kuwo.cn | Title, artist and track ID |
-| LRCLIB | lrclib.net | Title, artist, album and duration |
-| VIBE | apis.naver.com | Title, artist and track ID |
-| PetitLyrics | p1.petitlyrics.com, p0.petitlyrics.com, on.petitlyrics.com | Title, artist, duration and lyric ID |
+| Source | Strengths | Hosts | Lookup Fields |
+| --- | --- | --- | --- |
+| [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) | Curated word-sync · Translations | `fastly.jsdelivr.net`, `cdn.jsdelivr.net`, `raw.githubusercontent.com`, `api.amll.dev` | Spotify track ID, or catalog download followed by local match and lyric file fetch |
+| Kugou | KRC word-sync · Translations | `songsearch.kugou.com`, `krcs.kugou.com`, `lyrics.kugou.com` | Title, artist, duration, track hash, lyric ID |
+| NetEase Cloud Music | YRC word-sync · Translations | `music.163.com` | Title, artist, track ID |
+| QQ Music | QRC word-sync · Translations | `c.y.qq.com`, `shc.y.qq.com`, `i.y.qq.com` | Title, artist, track ID |
+| Kuwo | LRCX word-sync · Translations | `search.kuwo.cn`, `kuwo.cn`, `mlyric.kuwo.cn` | Title, artist, track ID |
+| LRCLIB | Western synced lyrics | `lrclib.net` | Title, artist, album, duration |
+| VIBE | Korean synced lyrics | `apis.naver.com` | Title, artist, track ID |
+| PetitLyrics | Japanese word-sync & synced | `p1.petitlyrics.com`, `p0.petitlyrics.com`, `on.petitlyrics.com` | Title, artist, duration, lyric ID |
 
-Third-party endpoints can change. In Library, switch individual sources off, drag to reorder them or restore the defaults.
+Third-party endpoints may change over time. Toggle individual sources, drag to reorder, or restore defaults anytime under Settings → Library.
 
 </details>
 
-- **Local data** lives in `~/Library/Application Support/Lyra/`. The `lyrics/` folder holds automatic downloads, locked copies and unmatched track records. The `recordings.json` index helps both players share lyrics and offsets when title, artist and edition tags match and durations differ by at most one second.
-- **Clear Automatic Cache** removes automatic downloads only. It keeps imports, locked lyrics, offsets and unmatched records. Retry unmatched tracks in Library. The AMLL index is cached separately in the system caches directory.
-- **Hide During Screenshots** is on by default. Lyra asks macOS to exclude lyrics and hover controls and hides them when it detects the system screenshot tool. Third-party capture, recording and sharing tools may still include them. Turn off Show Lyrics (显示歌词) before sharing if you need to keep them out of view.
+- **Local Storage**: Lives under `~/Library/Application Support/Lyra/`. `lyrics/` stores automatic caches, locked copies, and unmatched track records; `recordings.json` shares lyrics and offsets between Apple Music and Spotify when title, artist, and edition tags match within 1 second of duration.
+- **Clear Automatic Cache**: Removes only auto-downloaded lyrics while preserving locked copies, local imports, offsets, and unmatched records. The AMLL catalog index is stored separately in the system caches directory.
+- **Hide During Screenshots**: Enabled by default. Lyra excludes its overlay and hover controls from system capture and hides them when macOS screenshot tools are detected. Third-party capture or screen-sharing tools may still record them — toggle off Show Lyrics (显示歌词) when privacy is critical.
 
-## Development and verification
+---
+
+## Development & Releases
 
 ```bash
+# Run offline unit tests
 swift test
+
+# Build release binary
 swift build -c release
+
+# Bundle universal .app (Apple Silicon + Intel)
+bash scripts/bundle.sh
 ```
 
-For a live sync check, enable lyrics and play a section with at least two timed lines in about 12 seconds. Run the command for your player and keep playback running during the check.
+**Live playback verification**: Enable lyrics and play a synced section with at least two lines in ~12 seconds, then run for your active player:
 
 ```bash
 bash scripts/check-live.sh com.apple.Music
 bash scripts/check-live.sh com.spotify.client
 ```
 
-## Checks and releases
-
-On pull requests, pushes to `main` and manual runs, the [Lyra workflow](.github/workflows/ci.yml) checks Swift formatting, scripts and app metadata, runs offline tests and builds a universal archive for Apple silicon and Intel. Run both live player checks locally.
-
-From a clean `main` working tree, run the all-in-one release script to bump [Info.plist](Resources/Info.plist), update `CHANGELOG.md`, run checks and local packaging, commit, tag and push:
+**CI & One-Command Release**: On pull requests, pushes to `main`, and manual runs, the [CI workflow](.github/workflows/ci.yml) validates `swift format`, shell scripts, and `Info.plist`, runs offline tests, and builds a universal archive. From a clean `main` branch:
 
 ```bash
-bash scripts/release.sh                 # Interactive version prompt
+bash scripts/release.sh                 # Interactive version bump & release
 bash scripts/release.sh patch           # Bump patch (also supports minor / major / current / X.Y.Z)
 bash scripts/release.sh 0.1.0 --dry-run # Dry run without modifying git history or pushing
 ```
 
-Once a `vMAJOR.MINOR.PATCH` tag is pushed, GitHub Actions verifies the build, publishes the GitHub Release with notes from `CHANGELOG.md`, and updates `Casks/lyra.rb` in `mhaibaraai/homebrew-tap` when `HOMEBREW_TAP_TOKEN` is configured. Builds use an ad hoc signature and have not been notarized by Apple.
+Pushing a `vX.Y.Z` tag triggers GitHub Actions to publish the GitHub Release and automatically update `Casks/lyra.rb` in `mhaibaraai/homebrew-tap` when `HOMEBREW_TAP_TOKEN` is configured.
+
+---
+
+## Disclaimer
+
+All lyrics are the property and copyright of their respective owners. Lyra is intended for personal study and desktop lyric display only.
