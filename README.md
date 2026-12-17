@@ -13,6 +13,7 @@
 [![Swift](https://img.shields.io/badge/Swift-6%20%C2%B7%20Zero%20Deps-F05138?logo=swift&logoColor=white)](Package.swift)
 [![CI](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml/badge.svg)](https://github.com/mhaibaraai/Lyra/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/mhaibaraai/Lyra?color=38BDF8)](https://github.com/mhaibaraai/Lyra/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg)](LICENSE)
 
 </div>
 
