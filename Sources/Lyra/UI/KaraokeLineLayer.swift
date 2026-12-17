@@ -233,7 +233,8 @@ final class KaraokeLineLayer: CALayer {
         limit: CGFloat,
         scale: CGFloat,
         elapsed: Double,
-        lightGlass: Bool = false
+        lightGlass: Bool = false,
+        reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ) {
         let vertical = style.vertical
         let rotatedVertical = vertical && !Self.containsCJK(line.text)
@@ -268,9 +269,7 @@ final class KaraokeLineLayer: CALayer {
             attempts += 1
         }
 
-        let animated =
-            style.karaoke && !secondary && line.words.count > 1
-            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animated = style.karaoke && !secondary && line.words.count > 1 && !reduceMotion
         let lineDuration = max(line.end - line.start, 0.01)
 
         while segments.count < wrapped.count {

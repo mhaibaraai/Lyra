@@ -13,7 +13,14 @@ final class CueDotsLayer: CALayer {
     override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { nil }
 
-    func configure(style: DesktopStyle, scale: CGFloat, total: Double, remaining: Double, lightGlass: Bool = false) {
+    func configure(
+        style: DesktopStyle,
+        scale: CGFloat,
+        total: Double,
+        remaining: Double,
+        lightGlass: Bool = false,
+        reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    ) {
         let vertical = style.vertical
         let diameter = max(7, round(CGFloat(style.size) * 0.28))
         let spacing = round(diameter * 1.15)
@@ -26,7 +33,7 @@ final class CueDotsLayer: CALayer {
 
         let duration = max(total, 0.05)
         let elapsed = min(max(0, duration - remaining), duration)
-        let animated = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animated = !reduceMotion
 
         let inks = style.resolvedInks(lightGlass: lightGlass)
         let circle = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: diameter, height: diameter), transform: nil)

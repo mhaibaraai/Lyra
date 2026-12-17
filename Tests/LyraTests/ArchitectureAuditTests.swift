@@ -59,7 +59,7 @@ import Testing
         ]
     )
     let layer = KaraokeLineLayer()
-    layer.configure(line, style: style, secondary: false, limit: 500, scale: 2, elapsed: 4.0)
+    layer.configure(line, style: style, secondary: false, limit: 500, scale: 2, elapsed: 4.0, reduceMotion: false)
 
     func findAnimations(in root: CALayer) -> [CAAnimation] {
         var found: [CAAnimation] = []
@@ -80,7 +80,7 @@ import Testing
     }
 
     let cue = CueDotsLayer()
-    cue.configure(style: style, scale: 2, total: 2.5, remaining: 1.0)
+    cue.configure(style: style, scale: 2, total: 2.5, remaining: 1.0, reduceMotion: false)
     let cueAnims = findAnimations(in: cue)
     #expect(!cueAnims.isEmpty)
     for anim in cueAnims {
