@@ -51,7 +51,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(updateItem)
         attach(NSMenuItem(title: "退出 Lyra", action: #selector(quit), keyEquivalent: "q"))
 
-        item.button?.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "Lyra")
+        item.button?.image = StatusBarIcon.makeImage()
         item.menu = menu
         item.isVisible = engine.desktop.style.showMenuBarIcon
     }

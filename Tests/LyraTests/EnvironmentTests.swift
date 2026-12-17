@@ -261,6 +261,50 @@ import Testing
     #expect(topLeftOrigin.x >= screen.minX)
 }
 
+@Test @MainActor func statusBarIconIsTemplateWithTransparentBackground() {
+    let image = StatusBarIcon.makeImage()
+    #expect(image.isTemplate)
+    #expect(image.size == StatusBarIcon.defaultSize)
+    #expect(image.accessibilityDescription == "Lyra")
+
+    let px = 36
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: px,
+        pixelsHigh: px,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    )!
+    rep.size = image.size
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    image.draw(in: NSRect(origin: .zero, size: image.size))
+    NSGraphicsContext.restoreGraphicsState()
+
+    // Corners must stay fully transparent (no opaque app-icon card background).
+    for (x, y) in [(0, 0), (px - 1, 0), (0, px - 1), (px - 1, px - 1)] {
+        #expect((rep.colorAt(x: x, y: y)?.alphaComponent ?? 1) == 0)
+    }
+
+    // Center silhouette must contain opaque foreground pixels.
+    var opaquePixels = 0
+    for y in 0..<px {
+        for x in 0..<px {
+            if (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+                opaquePixels += 1
+            }
+        }
+    }
+    #expect(opaquePixels > 100)
+    #expect(opaquePixels < px * px / 2)
+}
+
 @Test func skipPlaceholderLyrics() async throws {
     let track = TrackInfo(title: "Piano", artist: "A", album: "B", duration: 60, embedded: "[00:00]纯音乐，请欣赏")
     let store = LyricsStore(providers: [])
