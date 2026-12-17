@@ -16,6 +16,7 @@ bin="$(swift build "${args[@]}" --show-bin-path)/Lyra"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Lyra"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose=2 "$app"
 if [[ "$config" == release ]]; then
