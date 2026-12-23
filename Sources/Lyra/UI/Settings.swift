@@ -25,6 +25,7 @@ private struct StyleSample: NSViewRepresentable {
 
 struct AppearanceSettings: View {
     @ObservedObject var model: DesktopModel
+    @ObservedObject private var l10n = Localization.shared
     private let fonts = NSFontManager.shared.availableFontFamilies.sorted()
 
     var body: some View {
@@ -33,55 +34,57 @@ struct AppearanceSettings: View {
                 .padding(.leading, 18)
                 .padding(.vertical, 18)
             Form {
-                Section("排版") {
-                    Picker("方向", selection: $model.style.vertical) {
-                        Text("横排").tag(false)
-                        Text("竖排").tag(true)
+                Section(L10n.string("appearance.section.layout")) {
+                    Picker(L10n.string("appearance.orientation"), selection: $model.style.vertical) {
+                        Text(L10n.string("appearance.horizontal")).tag(false)
+                        Text(L10n.string("appearance.vertical")).tag(true)
                     }.pickerStyle(.segmented)
-                    Picker("第二行", selection: $model.style.rows) {
-                        ForEach(DesktopStyle.Rows.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker(L10n.string("appearance.secondLine"), selection: $model.style.rows) {
+                        ForEach(DesktopStyle.Rows.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                     }.pickerStyle(.segmented)
-                    Picker("对齐", selection: $model.style.align) {
-                        Text(model.style.vertical ? "顶部" : "左侧").tag(0)
-                        Text("居中").tag(1)
-                        Text(model.style.vertical ? "底部" : "右侧").tag(2)
+                    Picker(L10n.string("appearance.alignment"), selection: $model.style.align) {
+                        Text(L10n.string(model.style.vertical ? "appearance.align.top" : "appearance.align.left")).tag(
+                            0)
+                        Text(L10n.string("appearance.align.center")).tag(1)
+                        Text(L10n.string(model.style.vertical ? "appearance.align.bottom" : "appearance.align.right"))
+                            .tag(2)
                     }.pickerStyle(.segmented)
                     slider(
-                        model.style.vertical ? "最大高度" : "最大宽度",
+                        L10n.string(model.style.vertical ? "appearance.maxHeight" : "appearance.maxWidth"),
                         $model.style.maxSpanRatio,
                         0.30...0.90,
                         step: 0.05
                     )
-                    Picker("中文", selection: $model.style.script) {
-                        ForEach(DesktopStyle.Script.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker(L10n.string("appearance.script"), selection: $model.style.script) {
+                        ForEach(DesktopStyle.Script.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                     }.pickerStyle(.segmented)
                 }
 
-                Section("样式") {
-                    Picker("背景", selection: $model.style.backdrop) {
-                        ForEach(DesktopStyle.Backdrop.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Section(L10n.string("appearance.section.style")) {
+                    Picker(L10n.string("appearance.backdrop"), selection: $model.style.backdrop) {
+                        ForEach(DesktopStyle.Backdrop.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                     }.pickerStyle(.segmented)
                     if model.style.backdrop == .none {
-                        Picker("文字阴影", selection: $model.style.textShadow) {
-                            ForEach(DesktopStyle.TextShadow.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker(L10n.string("appearance.textShadow"), selection: $model.style.textShadow) {
+                            ForEach(DesktopStyle.TextShadow.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                         }.pickerStyle(.segmented)
                     }
-                    Picker("字体", selection: $model.style.fontName) {
-                        Text("系统字体").tag("")
+                    Picker(L10n.string("appearance.font"), selection: $model.style.fontName) {
+                        Text(L10n.string("appearance.systemFont")).tag("")
                         ForEach(fonts, id: \.self) { Text($0).tag($0) }
                     }
-                    Picker("字重", selection: $model.style.weight) {
-                        Text("常规").tag(5)
-                        Text("中粗").tag(6)
-                        Text("粗体").tag(9)
+                    Picker(L10n.string("appearance.weight"), selection: $model.style.weight) {
+                        Text(L10n.string("appearance.weight.regular")).tag(5)
+                        Text(L10n.string("appearance.weight.semibold")).tag(6)
+                        Text(L10n.string("appearance.weight.bold")).tag(9)
                     }.pickerStyle(.segmented)
-                    slider("字号", $model.style.size, 14...56)
-                    slider("行间距", $model.style.spacing, 0...28)
-                    slider("不透明度", $model.style.opacity, 0.3...1, step: 0.05)
+                    slider(L10n.string("appearance.fontSize"), $model.style.size, 14...56)
+                    slider(L10n.string("appearance.lineSpacing"), $model.style.spacing, 0...28)
+                    slider(L10n.string("appearance.opacity"), $model.style.opacity, 0.3...1, step: 0.05)
                 }
 
-                Section("配色") {
-                    LabeledContent("主题") {
+                Section(L10n.string("appearance.section.colors")) {
+                    LabeledContent(L10n.string("appearance.theme")) {
                         HStack(spacing: 8) {
                             ForEach(LyricPalette.all) { palette in
                                 paletteDot(palette)
@@ -89,24 +92,26 @@ struct AppearanceSettings: View {
                             Text(model.style.matchedPaletteName)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
-                                .frame(minWidth: 52, alignment: .trailing)
+                                .lineLimit(1)
+                                .frame(minWidth: 88, alignment: .trailing)
                         }
                     }
-                    DisclosureGroup("自定义颜色", isExpanded: $model.showCustomColors) {
-                        ColorPicker("已唱", selection: $model.style.sung.color)
-                        ColorPicker("未唱", selection: $model.style.pending.color)
-                        ColorPicker("副行与译文", selection: $model.style.subtitle.color)
+                    DisclosureGroup(L10n.string("appearance.customColors"), isExpanded: $model.showCustomColors) {
+                        ColorPicker(L10n.string("appearance.color.sung"), selection: $model.style.sung.color)
+                        ColorPicker(L10n.string("appearance.color.pending"), selection: $model.style.pending.color)
+                        ColorPicker(L10n.string("appearance.color.subtitle"), selection: $model.style.subtitle.color)
                     }
                 }
 
                 Section {
-                    Button("恢复默认外观") { model.style.resetAppearance() }
+                    Button(L10n.string("appearance.reset")) { model.style.resetAppearance() }
                         .disabled(model.style.isDefaultAppearance)
                 }
             }
             .formStyle(.grouped)
         }
-        .frame(width: 740, height: 520)
+        .frame(width: 780, height: 540)
+        .environment(\.locale, l10n.locale)
     }
 
     private var previewPane: some View {
@@ -125,7 +130,7 @@ struct AppearanceSettings: View {
                     )
             }
             .buttonStyle(.plain)
-            .help(model.lightPreview ? "切换为深色背景预览" : "切换为浅色背景预览")
+            .help(L10n.string(model.lightPreview ? "appearance.preview.switchDark" : "appearance.preview.switchLight"))
             .padding(10)
         }
         .frame(width: 268)
@@ -192,7 +197,7 @@ struct AppearanceSettings: View {
         -> some View
     {
         HStack {
-            Text(title).frame(width: 62, alignment: .leading)
+            Text(title).frame(width: 88, alignment: .leading)
             Slider(value: value, in: range, step: step).labelsHidden().accessibilityLabel(title)
             Text(step == 1 ? "\(Int(value.wrappedValue))" : "\(Int((value.wrappedValue * 100).rounded()))%")
                 .monospacedDigit()
@@ -204,33 +209,56 @@ struct AppearanceSettings: View {
 
 struct GeneralSettings: View {
     let overlay: OverlayController
+    @ObservedObject var miniCard: MiniCardController
     @ObservedObject var output: OutputMonitor
     @ObservedObject var model: DesktopModel
+    @ObservedObject private var l10n = Localization.shared
 
     var body: some View {
         Form {
             Section {
-                Toggle("逐字点亮", isOn: $model.style.karaoke)
-                Toggle("切歌时显示歌名和歌手", isOn: $model.style.announce)
-                Toggle("全屏时隐藏", isOn: $model.style.hideFullScreen)
-                Toggle("截图时隐藏", isOn: $model.style.hideOnCapture)
-                Toggle("在菜单栏显示图标", isOn: $model.style.showMenuBarIcon)
-                Picker("鼠标移入歌词", selection: $model.style.hoverAction) {
-                    ForEach(DesktopStyle.HoverAction.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
+                Picker(L10n.string("language.label"), selection: $l10n.language) {
+                    ForEach(AppLanguage.allCases, id: \.self) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                }
+                Toggle(
+                    L10n.string("general.showMiniCard"),
+                    isOn: Binding(
+                        get: { miniCard.isOpen },
+                        set: { show in
+                            if show { miniCard.show() } else { miniCard.close() }
+                        }
+                    )
+                )
+                Toggle(L10n.string("general.karaoke"), isOn: $model.style.karaoke)
+                Toggle(L10n.string("general.announce"), isOn: $model.style.announce)
+                Toggle(L10n.string("general.hideFullScreen"), isOn: $model.style.hideFullScreen)
+                Toggle(L10n.string("general.hideOnCapture"), isOn: $model.style.hideOnCapture)
+                Toggle(L10n.string("general.showMenuBarIcon"), isOn: $model.style.showMenuBarIcon)
+                Picker(L10n.string("general.hoverAction"), selection: $model.style.hoverAction) {
+                    ForEach(DesktopStyle.HoverAction.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!model.style.showMenuBarIcon)
             } header: {
-                Text("显示与交互")
+                Text(L10n.string("general.section.display"))
             } footer: {
-                if !model.style.showMenuBarIcon {
-                    Text("隐藏菜单栏图标后，移入歌词可通过控制条打开设置，或在暂停时重新打开 Lyra 进入设置。")
-                } else if !model.style.locked && model.style.hoverAction == .fade {
-                    Text("未锁定位置时「淡出避让」暂不生效，重新锁定后恢复。")
+                VStack(alignment: .leading, spacing: 4) {
+                    if l10n.needsRelaunchForSystemUI {
+                        Text(L10n.string("language.relaunchNote"))
+                    }
+                    if !model.style.showMenuBarIcon {
+                        Text(L10n.string("general.footer.hiddenMenuBar"))
+                    } else if !model.style.locked && model.style.hoverAction == .fade {
+                        Text(L10n.string("general.footer.fadeRequiresLock"))
+                    }
                 }
             }
 
-            Section("位置") {
+            Section(L10n.string("general.section.position")) {
                 Picker(
-                    "显示器",
+                    L10n.string("general.display"),
                     selection: Binding(
                         get: { overlay.targetScreen?.displayKey ?? "" },
                         set: { id in
@@ -244,33 +272,38 @@ struct GeneralSettings: View {
                         Text("\(index + 1) · \(screen.localizedName)").tag(screen.displayKey)
                     }
                 }
-                Toggle("锁定位置并允许鼠标穿透", isOn: $model.style.locked)
-                Button("恢复当前屏幕默认位置") { overlay.resetPosition() }
+                Toggle(L10n.string("general.lockPosition"), isOn: $model.style.locked)
+                Button(L10n.string("general.resetPosition")) { overlay.resetPosition() }
             }
 
             Section {
-                LabeledContent("输出设备", value: output.name)
-                Toggle("自动补偿设备延迟", isOn: $output.automatic)
+                LabeledContent(L10n.string("general.outputDevice"), value: output.name)
+                Toggle(L10n.string("general.autoCompensate"), isOn: $output.automatic)
                 Stepper(value: $output.adjustment, in: -500...500, step: 10) {
-                    LabeledContent("手动微调", value: String(format: "%+d ms", output.adjustment))
+                    LabeledContent(
+                        L10n.string("general.manualAdjustment"), value: String(format: "%+d ms", output.adjustment))
                 }
-                LabeledContent("总补偿", value: String(format: "%+d ms", Int((output.delay * 1000).rounded())))
-                Button("重置微调") { output.adjustment = 0 }.disabled(output.adjustment == 0)
+                LabeledContent(
+                    L10n.string("general.totalCompensation"),
+                    value: String(format: "%+d ms", Int((output.delay * 1000).rounded())))
+                Button(L10n.string("general.resetAdjustment")) { output.adjustment = 0 }.disabled(
+                    output.adjustment == 0)
             } header: {
-                Text("音频同步")
+                Text(L10n.string("general.section.audioSync"))
             } footer: {
-                Text("按输出设备分别保存。正值让歌词延后，负值让歌词提前。")
+                Text(L10n.string("general.footer.audioSync"))
             }.disabled(!output.available)
 
             UpdateSettings()
 
             Section {
-                Button("恢复默认通用设置") { model.style.resetGeneral() }
+                Button(L10n.string("general.reset")) { model.style.resetGeneral() }
                     .disabled(model.style.isDefaultGeneral)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 740, height: 520)
+        .frame(width: 780, height: 540)
+        .environment(\.locale, l10n.locale)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) {
             _ in
             model.objectWillChange.send()
@@ -281,6 +314,7 @@ struct GeneralSettings: View {
 struct LibrarySettings: View {
     let engine: Engine
     @ObservedObject var model: DesktopModel
+    @ObservedObject private var l10n = Localization.shared
 
     var body: some View {
         Form {
@@ -328,64 +362,71 @@ struct LibrarySettings: View {
                     }
                 }
             } header: {
-                Text("在线歌词来源")
+                Text(L10n.string("library.section.sources"))
             } footer: {
-                Text("并发查询已开启来源，自动优选逐字进度和外语中文译文，必要时跨源补齐译文；质量相近时按列表顺序优先。手动锁定和内嵌歌词最优先。")
+                Text(L10n.string("library.footer.sources"))
             }
 
             Section {
-                Button("恢复默认曲库设置") { model.resetSources() }
+                Button(L10n.string("library.reset")) { model.resetSources() }
                     .disabled(model.isDefaultSources)
             }
 
-            Section("自动缓存") {
-                LabeledContent("已缓存", value: "\(model.report.count) 首")
+            Section(L10n.string("library.section.cache")) {
                 LabeledContent(
-                    "占用空间", value: ByteCountFormatter.string(fromByteCount: model.report.bytes, countStyle: .file))
-                Button("清理自动缓存…") { model.confirm = true }
+                    L10n.string("library.cached"), value: L10n.count("library.trackCount", model.report.count))
+                LabeledContent(
+                    L10n.string("library.diskUsage"),
+                    value: ByteCountFormatStyle(style: .file).locale(l10n.locale).format(model.report.bytes))
+                Button(L10n.string("library.clearCache")) { model.confirm = true }
                     .disabled(model.report.count == 0 || model.busy)
             }
 
-            Section("未匹配歌曲") {
-                LabeledContent("待匹配", value: "\(model.report.missing) 首")
-                Button(model.busy ? "停止" : "重新匹配缺失歌词") {
+            Section(L10n.string("library.section.missing")) {
+                LabeledContent(
+                    L10n.string("library.pending"), value: L10n.count("library.trackCount", model.report.missing))
+                Button(L10n.string(model.busy ? "library.stop" : "library.retryMissing")) {
                     if model.busy { model.operation?.cancel() } else { run(clear: false) }
                 }.disabled(!model.busy && (model.report.missing == 0 || model.enabled.isEmpty))
-                if !model.message.isEmpty { Text(model.message).foregroundStyle(.secondary) }
+                if let message = model.message { Text(message.text).foregroundStyle(.secondary) }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 740, height: 520)
+        .frame(width: 780, height: 540)
+        .environment(\.locale, l10n.locale)
         .task { await update() }
         .onDisappear { model.operation?.cancel() }
-        .alert("清理自动下载的歌词？", isPresented: $model.confirm) {
-            Button("取消", role: .cancel) {}
-            Button("清理", role: .destructive) { run(clear: true) }
+        .alert(L10n.string("library.alert.clearTitle"), isPresented: $model.confirm) {
+            Button(L10n.string("library.alert.cancel"), role: .cancel) {}
+            Button(L10n.string("library.alert.clearConfirm"), role: .destructive) { run(clear: true) }
         } message: {
-            Text("已锁定和导入的歌词、时间偏移都会保留。")
+            Text(L10n.string("library.alert.clearMessage"))
         }
     }
 
     private func update() async {
-        do { model.report = try await engine.store.summary() } catch { model.message = "无法读取歌词缓存。" }
+        do { model.report = try await engine.store.summary() } catch {
+            model.message = .key("library.status.loadFailed")
+        }
     }
 
     private func run(clear: Bool) {
         model.busy = true
-        model.message = clear ? "正在清理…" : "正在查询已开启的歌词来源…"
+        model.message = .key(clear ? "library.status.clearing" : "library.status.retrying")
         model.operation = Task {
             defer { model.busy = false }
             do {
                 if clear {
                     try await engine.store.clearAutomatic()
-                    model.message = "已清理自动缓存"
+                    model.message = .key("library.status.cleared")
                 } else {
                     let report = try await engine.store.retryMissing()
-                    model.message = "已匹配 \(report.found) 首"
-                    if report.failed > 0 { model.message += "，\(report.failed) 首失败，请重试。" }
+                    model.message = .matched(report.found, report.failed)
                     engine.loadCached()
                 }
-            } catch { model.message = Task.isCancelled ? "已停止" : "操作失败，请重试。" }
+            } catch {
+                model.message = .key(Task.isCancelled ? "library.status.stopped" : "library.status.failed")
+            }
             await update()
         }
     }

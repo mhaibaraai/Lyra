@@ -1,0 +1,259 @@
+/* Language */
+"language.label" = "Language";
+"language.system" = "Follow System";
+"language.relaunchNote" = "System dialogs and updater prompts will apply the new language after restarting Lyra.";
+
+/* Main Menu */
+"mainMenu.settings" = "Settings…";
+"mainMenu.quit" = "Quit Lyra";
+"mainMenu.file" = "File";
+"mainMenu.miniCard" = "Mini Lyric Card";
+"mainMenu.closeWindow" = "Close Window";
+"mainMenu.edit" = "Edit";
+"mainMenu.undo" = "Undo";
+"mainMenu.redo" = "Redo";
+"mainMenu.cut" = "Cut";
+"mainMenu.copy" = "Copy";
+"mainMenu.paste" = "Paste";
+"mainMenu.selectAll" = "Select All";
+
+/* Status Bar Menu */
+"menu.showLyrics" = "Show Lyrics";
+"menu.miniCard" = "Mini Lyric Card";
+"menu.lockPosition" = "Lock Position";
+"menu.earlier" = "Earlier 0.1s";
+"menu.later" = "Later 0.1s";
+"menu.resetOffset" = "Reset Offset";
+"menu.searchLyrics" = "Search & Select Lyrics…";
+"menu.importLyrics" = "Import & Lock Lyrics…";
+"menu.reloadLyrics" = "Fetch Lyrics Again";
+"menu.unlockAndReload" = "Unlock & Fetch Again";
+"menu.settings" = "Settings…";
+"menu.quit" = "Quit Lyra";
+"menu.currentOffset" = "Track offset: %+.1fs";
+
+/* Windows & Tabs */
+"settings.tab.appearance" = "Appearance";
+"settings.tab.general" = "General";
+"settings.tab.library" = "Library";
+"search.windowTitle" = "Select Lyrics";
+
+/* Hover Bar */
+"hover.settings" = "Settings…";
+"hover.search" = "Search & Select Lyrics…";
+"hover.lock" = "Lock Position";
+"hover.more" = "More Actions";
+"hover.unlockAccessibility" = "Unlock lyrics position";
+"hover.lockAccessibility" = "Lock lyrics position";
+"hover.lockedTooltip" = "Position locked (click to unlock and drag)";
+"hover.unlockedTooltip" = "Position unlocked (click to lock)";
+
+/* Mini Card */
+"miniCard.menu.showTranslation" = "Show Translation";
+"miniCard.menu.showOverlay" = "Show Desktop Lyrics";
+"miniCard.tooltip.hideLyrics" = "Hide Lyrics";
+"miniCard.tooltip.showLyrics" = "Show Scrolling Lyrics";
+"miniCard.tooltip.unpin" = "Unpin Window";
+"miniCard.tooltip.pin" = "Pin on Top";
+"miniCard.tooltip.search" = "Search & Select Lyrics…";
+"miniCard.tooltip.more" = "More Actions";
+"miniCard.tooltip.previous" = "Previous";
+"miniCard.tooltip.play" = "Play";
+"miniCard.tooltip.pause" = "Pause";
+"miniCard.tooltip.next" = "Next";
+"miniCard.waitingTitle" = "Waiting for Playback";
+"miniCard.waitingSubtitle" = "Play music in Apple Music or Spotify";
+"miniCard.waitingLyricsSubtitle" = "Play music in Apple Music or Spotify to view lyrics";
+"miniCard.noSyncedLyrics" = "No synced lyrics available";
+"miniCard.unknownArtist" = "Unknown Artist";
+"miniCard.returnToCurrent" = "Back to Current";
+"miniCard.searchLyrics" = "Search Lyrics";
+"miniCard.importLocal" = "Import File";
+"miniCard.sourceWordPrefix" = "Word · %@";
+
+/* Engine Status & Alerts */
+"status.waiting" = "Waiting for Playback";
+"status.identifying" = "Identifying track…";
+"status.fetching" = "Fetching lyrics…";
+"status.localReadFailed" = "Unable to read local lyrics; please import again";
+"status.fetchFailed" = "Failed to fetch lyrics; please try again";
+"status.wordSynced" = "Word-synced · %@";
+"status.lineSynced" = "Line-synced · %@";
+"status.notFound" = "No synced lyrics found";
+"alert.unlockFailed" = "Unable to unlock lyrics. Please check file permissions for local lyrics.";
+"alert.trackChanged" = "The track changed. Please select lyrics again.";
+"alert.importFailed" = "Unable to import. Make sure the file contains valid synced lyrics and is under 2 MB.";
+
+/* Player */
+"player.music" = "Music";
+"player.spotify" = "Spotify";
+"player.permissionDenied" = "Allow Lyra to control %@ in System Settings → Privacy & Security → Automation";
+"player.retrying" = "Unable to reach %@ right now; retrying…";
+
+/* Audio Output */
+"audio.defaultOutput" = "Default Output";
+"audio.noOutput" = "No Output Device";
+
+/* Software Updates */
+"update.section" = "Software Updates";
+"update.check" = "Check for Updates…";
+"update.available" = "Update to v%@…";
+"update.autoCheck" = "Automatically check for updates";
+"update.autoDownload" = "Automatically download and install on quit";
+"update.lastChecked" = "Last Checked";
+
+/* Appearance Settings */
+"appearance.section.layout" = "Layout";
+"appearance.orientation" = "Orientation";
+"appearance.horizontal" = "Horizontal";
+"appearance.vertical" = "Vertical";
+"appearance.secondLine" = "Second Line";
+"appearance.rows.auto" = "Auto";
+"appearance.rows.single" = "Single";
+"appearance.rows.next" = "Next";
+"appearance.rows.translation" = "Translation";
+"appearance.alignment" = "Alignment";
+"appearance.align.top" = "Top";
+"appearance.align.left" = "Left";
+"appearance.align.center" = "Center";
+"appearance.align.bottom" = "Bottom";
+"appearance.align.right" = "Right";
+"appearance.maxHeight" = "Max Height";
+"appearance.maxWidth" = "Max Width";
+"appearance.script" = "Chinese";
+"appearance.script.simplified" = "Simplified";
+"appearance.script.traditional" = "Traditional";
+"appearance.script.original" = "Original";
+"appearance.section.style" = "Style";
+"appearance.backdrop" = "Backdrop";
+"appearance.backdrop.darkGlass" = "Dark Glass";
+"appearance.backdrop.adaptiveGlass" = "Adaptive";
+"appearance.backdrop.none" = "Borderless";
+"appearance.textShadow" = "Text Shadow";
+"appearance.shadow.none" = "None";
+"appearance.shadow.soft" = "Soft";
+"appearance.shadow.crisp" = "Crisp";
+"appearance.font" = "Font";
+"appearance.systemFont" = "System Font";
+"appearance.weight" = "Weight";
+"appearance.weight.regular" = "Regular";
+"appearance.weight.semibold" = "Semibold";
+"appearance.weight.bold" = "Bold";
+"appearance.fontSize" = "Font Size";
+"appearance.lineSpacing" = "Line Spacing";
+"appearance.opacity" = "Opacity";
+"appearance.section.colors" = "Colors";
+"appearance.theme" = "Theme";
+"appearance.customColors" = "Custom Colors";
+"appearance.color.sung" = "Sung";
+"appearance.color.pending" = "Upcoming";
+"appearance.color.subtitle" = "Second Line";
+"appearance.reset" = "Reset Appearance";
+"appearance.preview.switchDark" = "Switch to dark preview background";
+"appearance.preview.switchLight" = "Switch to light preview background";
+
+/* Palettes */
+"palette.frost-white" = "Frost White";
+"palette.emerald-green" = "Emerald Green";
+"palette.sky-blue" = "Sky Blue";
+"palette.amber-glow" = "Amber Glow";
+"palette.rose-bloom" = "Rose Bloom";
+"palette.violet-mist" = "Nebula Violet";
+"palette.custom" = "Custom";
+
+/* General Settings */
+"general.section.display" = "Display & Interaction";
+"general.showMiniCard" = "Show Mini Lyric Card";
+"general.karaoke" = "Word-by-word karaoke highlight";
+"general.announce" = "Show track title & artist on track change";
+"general.hideFullScreen" = "Hide in full-screen apps";
+"general.hideOnCapture" = "Hide during screenshots";
+"general.showMenuBarIcon" = "Show menu bar icon";
+"general.hoverAction" = "On Hover";
+"general.hover.fade" = "Fade Out";
+"general.hover.controls" = "Control Bar";
+"general.hover.none" = "None";
+"general.footer.hiddenMenuBar" = "With the menu bar icon hidden, the hover control bar stays enabled. Hover over the desktop overlay in any playback state to open Settings or the menu.";
+"general.footer.fadeRequiresLock" = "Fade Out pauses while position is unlocked and resumes once locked again.";
+"general.section.position" = "Position";
+"general.display" = "Display";
+"general.lockPosition" = "Lock position & allow click-through";
+"general.resetPosition" = "Reset Position on Current Display";
+"general.section.audioSync" = "Audio Sync";
+"general.outputDevice" = "Output Device";
+"general.autoCompensate" = "Automatically compensate device latency";
+"general.manualAdjustment" = "Manual Offset";
+"general.totalCompensation" = "Total Offset";
+"general.resetAdjustment" = "Reset Manual Offset";
+"general.footer.audioSync" = "Saved per output device. Positive delays lyrics; negative advances lyrics.";
+"general.reset" = "Reset General Settings";
+
+/* Library Settings */
+"library.section.sources" = "Online Sources";
+"library.footer.sources" = "Enabled sources are queried concurrently, preferring word-level timing and translations (with cross-source translation alignment when needed). List order breaks close ties. Locked and embedded lyrics always take priority.";
+"library.reset" = "Reset Library Settings";
+"library.section.cache" = "Automatic Cache";
+"library.cached" = "Cached";
+"library.diskUsage" = "Storage Used";
+"library.clearCache" = "Clear Automatic Cache…";
+"library.section.missing" = "Unmatched Tracks";
+"library.pending" = "Pending";
+"library.stop" = "Stop";
+"library.retryMissing" = "Retry Unmatched Tracks";
+"library.alert.clearTitle" = "Clear automatically downloaded lyrics?";
+"library.alert.cancel" = "Cancel";
+"library.alert.clearConfirm" = "Clear";
+"library.alert.clearMessage" = "Locked lyrics, local imports, and track offsets will be kept.";
+"library.status.loadFailed" = "Unable to read lyrics cache.";
+"library.status.clearing" = "Clearing…";
+"library.status.retrying" = "Querying enabled lyrics sources…";
+"library.status.cleared" = "Automatic cache cleared";
+"library.status.matched.one" = "Matched %d track";
+"library.status.matched.other" = "Matched %d tracks";
+"library.status.matchedWithFailures.one" = "Matched %d track, %d failed. Please try again.";
+"library.status.matchedWithFailures.other" = "Matched %d tracks, %d failed. Please try again.";
+"library.status.stopped" = "Stopped";
+"library.status.failed" = "Operation failed. Please try again.";
+"library.trackCount.one" = "%d track";
+"library.trackCount.other" = "%d tracks";
+
+/* Lyrics Sources */
+"source.amll.name" = "AMLL Community";
+"source.kugou.name" = "Kugou";
+"source.netease.name" = "NetEase Cloud Music";
+"source.netease.short" = "NetEase";
+"source.qq.name" = "QQ Music";
+"source.kuwo.name" = "Kuwo";
+"source.lrclib.name" = "LRCLIB";
+"source.vibe.name" = "VIBE";
+"source.petitlyrics.name" = "PetitLyrics";
+"source.local.name" = "Local";
+"source.amll.capability" = "Curated word-sync · Translation";
+"source.kugou.capability" = "KRC word-sync · Translation";
+"source.netease.capability" = "YRC word-sync · Translation";
+"source.qq.capability" = "QRC word-sync · Translation";
+"source.kuwo.capability" = "LRCX word-sync · Translation";
+"source.lrclib.capability" = "Western synced lyrics";
+"source.vibe.capability" = "Korean synced lyrics";
+"source.petitlyrics.capability" = "Japanese word-sync & synced";
+"source.withTranslation" = "%@ · +%@ trans.";
+
+/* Lyric Search */
+"search.titlePlaceholder" = "Title";
+"search.artistPlaceholder" = "Artist";
+"search.button" = "Search";
+"search.emptyPreview" = "No lyrics available to preview";
+"search.useAndLock" = "Use and Lock";
+"search.badge.word" = "Word-synced";
+"search.badge.line" = "Line-synced";
+"search.badge.withTranslation" = "%@ · Translation";
+"search.status.searching" = "Querying enabled sources…";
+"search.status.empty" = "No matching lyrics found. Check your sources or edit the title and artist.";
+"search.status.found.one" = "Found %2$d candidate for “%1$@”";
+"search.status.found.other" = "Found %2$d candidates for “%1$@”";
+"search.status.stopped" = "Search stopped.";
+"search.status.failed" = "Search failed. Check your network and lyrics sources.";
+"search.status.locked" = "Locked %@";
+"search.status.trackChanged" = "The track changed. Please reopen Search.";
+"search.status.busy" = "Saving lyrics; please try again shortly.";
+"search.status.saveFailed" = "Failed to save. Please try again.";

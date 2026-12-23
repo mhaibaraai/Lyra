@@ -22,23 +22,38 @@ import Testing
 }
 
 @Test @MainActor func updateServiceTracksVersionAndValidatesMenuItem() {
-    let service = UpdateService()
-    let item = service.menuItem()
+    L10n.withLanguage(.zhHans) {
+        let service = UpdateService()
+        let item = service.menuItem()
 
-    #expect(service.title == "检查更新…")
-    #expect(item.title == "检查更新…")
-    #expect(item.target === service)
-    #expect(!service.validateMenuItem(item))
+        #expect(service.title == "检查更新…")
+        #expect(item.title == "检查更新…")
+        #expect(item.target === service)
+        #expect(!service.validateMenuItem(item))
 
-    service.setAvailableVersion("0.2.0")
-    #expect(service.title == "更新至 v0.2.0…")
-    #expect(!service.validateMenuItem(item))
-    #expect(item.title == "更新至 v0.2.0…")
+        service.setAvailableVersion("0.2.0")
+        #expect(service.title == "更新至 v0.2.0…")
+        #expect(!service.validateMenuItem(item))
+        #expect(item.title == "更新至 v0.2.0…")
 
-    service.setAvailableVersion(nil)
-    #expect(service.title == "检查更新…")
-    #expect(!service.validateMenuItem(item))
-    #expect(item.title == "检查更新…")
+        service.setAvailableVersion(nil)
+        #expect(service.title == "检查更新…")
+        #expect(!service.validateMenuItem(item))
+        #expect(item.title == "检查更新…")
+    }
+
+    L10n.withLanguage(.en) {
+        let service = UpdateService()
+        let item = service.menuItem()
+
+        #expect(service.title == "Check for Updates…")
+        #expect(item.title == "Check for Updates…")
+
+        service.setAvailableVersion("0.2.0")
+        #expect(service.title == "Update to v0.2.0…")
+        #expect(!service.validateMenuItem(item))
+        #expect(item.title == "Update to v0.2.0…")
+    }
 }
 
 @Test func updateServiceFormatsVersionLabel() {

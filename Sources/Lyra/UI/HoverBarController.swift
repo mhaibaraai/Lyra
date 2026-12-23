@@ -21,6 +21,8 @@ final class HoverBarController: NSObject {
     private var vertical = false
     private var align = 1
     private var enabled = false
+    private var locked = true
+    private var hasTrack = false
     private(set) var isBarVisible = false
     private var fadeToken = 0
     private var lightAppearance = false
@@ -67,6 +69,8 @@ final class HoverBarController: NSObject {
         self.vertical = vertical
         self.align = align
         self.enabled = enabled
+        self.locked = locked
+        self.hasTrack = hasTrack
         self.lightAppearance = lightAppearance
         panel.sharingType = hideOnCapture ? .none : .readOnly
         updateAppearance()
@@ -98,6 +102,11 @@ final class HoverBarController: NSObject {
         }
     }
 
+    func refreshLocalization() {
+        applyButtonLabels()
+        updateButtons(locked: locked, hasTrack: hasTrack)
+    }
+
     func stop() {
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors.removeAll()
@@ -115,10 +124,16 @@ final class HoverBarController: NSObject {
         backdrop.layer?.masksToBounds = true
         backdrop.layer?.borderWidth = 1
 
-        configureButton(settingsButton, symbol: "gearshape", tooltip: "设置…", action: #selector(openSettings))
-        configureButton(searchButton, symbol: "magnifyingglass", tooltip: "搜索并选择歌词…", action: #selector(openSearch))
-        configureButton(lockButton, symbol: "lock.fill", tooltip: "锁定位置", action: #selector(toggleLock))
-        configureButton(moreButton, symbol: "ellipsis", tooltip: "更多操作", action: #selector(openMenu(_:)))
+        configureButton(
+            settingsButton, symbol: "gearshape", tooltip: L10n.string("hover.settings"), action: #selector(openSettings)
+        )
+        configureButton(
+            searchButton, symbol: "magnifyingglass", tooltip: L10n.string("hover.search"), action: #selector(openSearch)
+        )
+        configureButton(
+            lockButton, symbol: "lock.fill", tooltip: L10n.string("hover.lock"), action: #selector(toggleLock))
+        configureButton(
+            moreButton, symbol: "ellipsis", tooltip: L10n.string("hover.more"), action: #selector(openMenu(_:)))
 
         let stack = NSStackView(views: [settingsButton, searchButton, lockButton, moreButton])
         stack.orientation = .horizontal
@@ -168,12 +183,24 @@ final class HoverBarController: NSObject {
         button.heightAnchor.constraint(equalToConstant: 24).isActive = true
     }
 
+    private func applyButtonLabels() {
+        let pairs: [(HoverIconButton, String, String)] = [
+            (settingsButton, "gearshape", L10n.string("hover.settings")),
+            (searchButton, "magnifyingglass", L10n.string("hover.search")),
+            (moreButton, "ellipsis", L10n.string("hover.more")),
+        ]
+        for (button, symbol, tooltip) in pairs {
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
+            button.toolTip = tooltip
+        }
+    }
+
     private func updateButtons(locked: Bool, hasTrack: Bool) {
         lockButton.image = NSImage(
             systemSymbolName: locked ? "lock.fill" : "lock.open",
-            accessibilityDescription: locked ? "解锁歌词位置" : "锁定歌词位置"
+            accessibilityDescription: L10n.string(locked ? "hover.unlockAccessibility" : "hover.lockAccessibility")
         )
-        lockButton.toolTip = locked ? "已锁定位置（点击解锁拖动）" : "已解锁位置（点击重新锁定）"
+        lockButton.toolTip = L10n.string(locked ? "hover.lockedTooltip" : "hover.unlockedTooltip")
         searchButton.isEnabled = hasTrack
         let activeTint =
             lightAppearance ? NSColor.black.withAlphaComponent(0.84) : NSColor.white.withAlphaComponent(0.92)

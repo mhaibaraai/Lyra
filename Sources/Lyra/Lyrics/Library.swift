@@ -88,7 +88,7 @@ extension LyricsStore {
         }
 
         var ordered: [Lyrics] = []
-        if let best = outcome.best, let first = outcome.ranked.first, best.lyrics.source != first.lyrics.source {
+        if let best = outcome.best, let first = outcome.ranked.first, best.lyrics.origin != first.lyrics.origin {
             ordered.append(best.lyrics)
         }
 

@@ -1,5 +1,11 @@
 import AppKit
 
+enum ScreenCapture {
+    @MainActor static var isActive: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.screencaptureui").isEmpty
+    }
+}
+
 extension NSScreen {
     var displayID: CGDirectDisplayID? {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value

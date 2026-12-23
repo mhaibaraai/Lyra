@@ -143,7 +143,7 @@ import Testing
     #expect(borrowed.lyrics.hasTranslation)
     #expect(borrowed.lyrics.lines[0].translation == "你和别的女孩不一样")
     #expect(borrowed.lyrics.lines[3].translation == "我已经深深陷入你")
-    #expect(borrowed.lyrics.source.contains("译文"))
+    #expect(borrowed.lyrics.translationSource == "QQ 音乐")
 }
 
 @Test func decodersKRCQRCAndKuwoLRCX() throws {
@@ -298,11 +298,11 @@ private struct MockCandidateProvider: LyricsProvider {
     let chosen = try #require(try await store.lyrics(for: track, forceRefresh: true))
     #expect(chosen.isWordSynced)
     #expect(chosen.hasTranslation)
-    #expect(chosen.source == "AMLL · 含网易云音乐译文")
+    #expect(chosen.origin == LyricOrigin(primary: "AMLL", translation: "网易云音乐"))
     #expect(chosen.lines[0].translation == "他们告诉他别再来")
 
     let manualChoices = try await store.search(track)
-    #expect(manualChoices.first?.source == "AMLL · 含网易云音乐译文")
+    #expect(manualChoices.first?.origin == chosen.origin)
     #expect(manualChoices.count == 3)
 }
 

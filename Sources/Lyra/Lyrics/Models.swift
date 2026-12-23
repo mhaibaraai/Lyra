@@ -37,9 +37,16 @@ struct Line: Codable, Equatable, Sendable {
     }
 }
 
+struct LyricOrigin: Equatable, Sendable {
+    let primary: String
+    let translation: String?
+}
+
 struct Lyrics: Codable, Sendable {
     var lines: [Line]
     var source: String
+    var translationSource: String?
+    var origin: LyricOrigin { LyricOrigin(primary: source, translation: translationSource) }
     var fetchedAt: Date
     var matchedTitle: String?
     var matchedArtist: String?
@@ -59,6 +66,25 @@ struct Lyrics: Codable, Sendable {
         self.matchedTitle = matchedTitle
         self.matchedArtist = matchedArtist
         self.matchedAlbum = matchedAlbum
+    }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        lines = try fields.decode([Line].self, forKey: .lines)
+        source = try fields.decode(String.self, forKey: .source)
+        fetchedAt = try fields.decode(Date.self, forKey: .fetchedAt)
+        matchedTitle = try fields.decodeIfPresent(String.self, forKey: .matchedTitle)
+        matchedArtist = try fields.decodeIfPresent(String.self, forKey: .matchedArtist)
+        matchedAlbum = try fields.decodeIfPresent(String.self, forKey: .matchedAlbum)
+        translationSource = try fields.decodeIfPresent(String.self, forKey: .translationSource)
+        // Older cached and pinned lyrics stored both provider names in a single label.
+        if translationSource == nil, source.hasSuffix("译文"), let marker = source.range(of: " · 含") {
+            let donor = source[marker.upperBound...].dropLast(2)
+            if !donor.isEmpty {
+                translationSource = String(donor)
+                source = String(source[..<marker.lowerBound])
+            }
+        }
     }
 
     var isPlayable: Bool {

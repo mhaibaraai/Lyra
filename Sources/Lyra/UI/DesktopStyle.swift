@@ -53,51 +53,48 @@ struct Ink: Codable, Equatable, Sendable {
 
 struct LyricPalette: Identifiable, Equatable, Sendable {
     let id: String
-    let name: String
     let sung: Ink
     let pending: Ink
     let secondary: Ink
+
+    var name: String {
+        L10n.string("palette.\(id)")
+    }
 
     /// Curated desktop lyric color palettes designed for dark frosted glass and optical bare text.
     static let all: [LyricPalette] = [
         LyricPalette(
             id: "frost-white",
-            name: "晨霜纯白",
             sung: Ink(hex: 0xFFFFFF),
             pending: Ink(hex: 0xCBD5E1, alpha: 0.56),
             secondary: Ink(hex: 0xE2E8F0, alpha: 0.82)
         ),
         LyricPalette(
             id: "emerald-green",
-            name: "翡翠青绿",
             sung: Ink(hex: 0x34D399),
             pending: Ink(hex: 0xF1F5F9, alpha: 0.58),
             secondary: Ink(hex: 0xE2E8F0, alpha: 0.82)
         ),
         LyricPalette(
             id: "sky-blue",
-            name: "晴空蔚蓝",
             sung: Ink(hex: 0x38BDF8),
             pending: Ink(hex: 0xF1F5F9, alpha: 0.58),
             secondary: Ink(hex: 0xBAE6FD, alpha: 0.84)
         ),
         LyricPalette(
             id: "amber-glow",
-            name: "琥珀暖阳",
             sung: Ink(hex: 0xFBBF24),
             pending: Ink(hex: 0xF5F5F4, alpha: 0.58),
             secondary: Ink(hex: 0xFEF3C7, alpha: 0.84)
         ),
         LyricPalette(
             id: "rose-bloom",
-            name: "绯樱玫瑰",
             sung: Ink(hex: 0xFB7185),
             pending: Ink(hex: 0xF4F4F5, alpha: 0.58),
             secondary: Ink(hex: 0xFECDD3, alpha: 0.84)
         ),
         LyricPalette(
             id: "violet-mist",
-            name: "星云紫罗兰",
             sung: Ink(hex: 0xA78BFA),
             pending: Ink(hex: 0xF4F4F5, alpha: 0.58),
             secondary: Ink(hex: 0xDDD6FE, alpha: 0.84)
@@ -108,31 +105,73 @@ struct LyricPalette: Identifiable, Equatable, Sendable {
 }
 
 struct DesktopStyle: Codable, Equatable, Sendable {
+    // Raw values remain in Simplified Chinese for backward-compatible UserDefaults JSON decoding.
     enum Rows: String, Codable, CaseIterable, Sendable {
         case auto = "自动"
         case single = "单行"
         case next = "下一句"
         case translation = "译文"
+
+        var localizedTitle: String {
+            switch self {
+            case .auto: return L10n.string("appearance.rows.auto")
+            case .single: return L10n.string("appearance.rows.single")
+            case .next: return L10n.string("appearance.rows.next")
+            case .translation: return L10n.string("appearance.rows.translation")
+            }
+        }
     }
     enum Script: String, Codable, CaseIterable, Sendable {
         case simplified = "简体"
         case traditional = "繁体"
         case original = "原文"
+
+        var localizedTitle: String {
+            switch self {
+            case .simplified: return L10n.string("appearance.script.simplified")
+            case .traditional: return L10n.string("appearance.script.traditional")
+            case .original: return L10n.string("appearance.script.original")
+            }
+        }
     }
     enum Backdrop: String, Codable, CaseIterable, Sendable {
         case darkGlass = "深色胶囊"
         case adaptiveGlass = "跟随外观"
         case none = "无底框"
+
+        var localizedTitle: String {
+            switch self {
+            case .darkGlass: return L10n.string("appearance.backdrop.darkGlass")
+            case .adaptiveGlass: return L10n.string("appearance.backdrop.adaptiveGlass")
+            case .none: return L10n.string("appearance.backdrop.none")
+            }
+        }
     }
     enum TextShadow: String, Codable, CaseIterable, Sendable {
         case none = "无"
         case soft = "柔和"
         case crisp = "清晰"
+
+        var localizedTitle: String {
+            switch self {
+            case .none: return L10n.string("appearance.shadow.none")
+            case .soft: return L10n.string("appearance.shadow.soft")
+            case .crisp: return L10n.string("appearance.shadow.crisp")
+            }
+        }
     }
     enum HoverAction: String, Codable, CaseIterable, Sendable {
         case fade = "淡出避让"
         case controls = "显示控制条"
         case none = "无操作"
+
+        var localizedTitle: String {
+            switch self {
+            case .fade: return L10n.string("general.hover.fade")
+            case .controls: return L10n.string("general.hover.controls")
+            case .none: return L10n.string("general.hover.none")
+            }
+        }
     }
 
     var rows = Rows.auto
@@ -165,13 +204,15 @@ struct DesktopStyle: Codable, Equatable, Sendable {
     }
     var hoverAction: HoverAction {
         get {
+            if !showMenuBarIcon { return .controls }
             if let hoverActionPreference { return hoverActionPreference }
             if let hoverPreference { return hoverPreference ? .fade : .none }
             return .controls
         }
         set {
-            hoverActionPreference = newValue
-            hoverPreference = (newValue == .fade)
+            let resolved: HoverAction = !showMenuBarIcon ? .controls : newValue
+            hoverActionPreference = resolved
+            hoverPreference = (resolved == .fade)
         }
     }
     var fadeOnHover: Bool {
@@ -217,7 +258,7 @@ struct DesktopStyle: Codable, Equatable, Sendable {
     }
 
     var matchedPaletteName: String {
-        LyricPalette.all.first { $0.id == matchedPaletteID }?.name ?? "自定义"
+        LyricPalette.all.first { $0.id == matchedPaletteID }?.name ?? L10n.string("palette.custom")
     }
 
     var isDefaultAppearance: Bool {

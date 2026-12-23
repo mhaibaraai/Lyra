@@ -22,11 +22,13 @@ struct DeviceTiming {
 
 @MainActor
 final class OutputMonitor: ObservableObject {
-    @Published private(set) var name = "默认输出"
+    @Published private(set) var name = L10n.string("audio.defaultOutput")
+    private var hardwareName: String?
     private var profile: DeviceTiming?
     private var cachedHardwareLatency: Double = 0
     private nonisolated(unsafe) var listener: AudioObjectPropertyListenerBlock?
     private nonisolated(unsafe) var deviceListener: AudioObjectPropertyListenerBlock?
+    private nonisolated(unsafe) var languageObserver: NSObjectProtocol?
     private nonisolated(unsafe) var observedDevice: AudioDeviceID = 0
     private nonisolated(unsafe) var address = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
@@ -67,9 +69,15 @@ final class OutputMonitor: ObservableObject {
         let result = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address, .main, block)
         if result == noErr { listener = block } else { NSLog("Lyra: 无法监听音频设备变化 (%d)", result) }
+        languageObserver = NotificationCenter.default.addObserver(
+            forName: .lyraLanguageDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.refreshLocalizedName() }
+        }
     }
 
     deinit {
+        if let languageObserver { NotificationCenter.default.removeObserver(languageObserver) }
         if let listener {
             AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener)
         }
@@ -115,15 +123,25 @@ final class OutputMonitor: ObservableObject {
         else {
             installDevicePropertyListeners(for: 0)
             profile = nil
+            hardwareName = nil
             cachedHardwareLatency = 0
-            name = "未检测到输出设备"
+            refreshLocalizedName()
             return
         }
         installDevicePropertyListeners(for: device)
         let digest = SHA256.hash(data: Data(uid.utf8)).map { String(format: "%02x", $0) }.joined()
         profile = DeviceTiming(key: "audio." + digest)
         cachedHardwareLatency = profile?.automatic == true ? OutputLatency.current() : 0
-        name = string(device, kAudioObjectPropertyName) ?? "默认输出"
+        hardwareName = string(device, kAudioObjectPropertyName)
+        refreshLocalizedName()
+    }
+
+    private func refreshLocalizedName() {
+        if profile == nil {
+            name = L10n.string("audio.noOutput")
+        } else {
+            name = hardwareName ?? L10n.string("audio.defaultOutput")
+        }
     }
 
     private func string(_ device: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {

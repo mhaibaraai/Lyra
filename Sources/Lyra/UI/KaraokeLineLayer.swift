@@ -33,6 +33,7 @@ final class KaraokeLineLayer: CALayer {
             secondary: Bool,
             scale: CGFloat,
             animated: Bool,
+            paused: Bool,
             rotatedVertical: Bool,
             lineStart: Double,
             lineDuration: Double,
@@ -133,7 +134,8 @@ final class KaraokeLineLayer: CALayer {
                 verticalLayout: verticalLayout,
                 lineStart: lineStart,
                 lineDuration: lineDuration,
-                elapsed: elapsed
+                elapsed: elapsed,
+                paused: paused
             )
         }
 
@@ -155,13 +157,14 @@ final class KaraokeLineLayer: CALayer {
             verticalLayout: VerticalTextLayout?,
             lineStart: Double,
             lineDuration: Double,
-            elapsed: Double
+            elapsed: Double,
+            paused: Bool
         ) {
             let uprightVertical = verticalLayout != nil
             let ct = CTLineCreateWithAttributedString(
                 NSAttributedString(string: segment.text, attributes: [.font: font]))
-            var times: [NSNumber] = [0]
-            var positions: [NSNumber] = [0]
+            var times: [Double] = [0]
+            var positions: [Double] = [0]
             var index = 0
             let totalIndex = uprightVertical ? max(1, segment.text.count) : max(1, segment.text.utf16.count)
             let extent = uprightVertical ? contentHost.bounds.height : contentHost.bounds.width
@@ -176,9 +179,9 @@ final class KaraokeLineLayer: CALayer {
             }
 
             func add(_ t: Double) {
-                let k = max(times.last?.doubleValue ?? 0, min(1, (t - lineStart) / lineDuration))
-                times.append(NSNumber(value: k))
-                positions.append(NSNumber(value: position(for: index)))
+                let k = max(times.last ?? 0, min(1, (t - lineStart) / lineDuration))
+                times.append(k)
+                positions.append(position(for: index))
             }
 
             for word in segment.words {
@@ -187,12 +190,23 @@ final class KaraokeLineLayer: CALayer {
                 add(word.end)
             }
             times.append(1)
-            positions.append(NSNumber(value: extent))
+            positions.append(extent)
 
             let clampedElapsed = min(max(0, elapsed), lineDuration)
+            if paused {
+                let progress = clampedElapsed / lineDuration
+                let targetExtent = Self.interpolatedPosition(at: progress, times: times, positions: positions)
+                if uprightVertical {
+                    maskLayer.bounds.size.height = targetExtent
+                } else {
+                    maskLayer.bounds.size.width = targetExtent
+                }
+                return
+            }
+
             let animation = CAKeyframeAnimation(keyPath: uprightVertical ? "bounds.size.height" : "bounds.size.width")
-            animation.keyTimes = times
-            animation.values = positions
+            animation.keyTimes = times.map { NSNumber(value: $0) }
+            animation.values = positions.map { NSNumber(value: $0) }
             animation.duration = lineDuration
             animation.timeOffset = 0
             animation.beginTime = maskLayer.convertTime(CACurrentMediaTime(), from: nil) - clampedElapsed
@@ -200,12 +214,28 @@ final class KaraokeLineLayer: CALayer {
             animation.isRemovedOnCompletion = false
             maskLayer.add(animation, forKey: "sweep")
         }
+
+        private static func interpolatedPosition(at k: Double, times: [Double], positions: [Double]) -> CGFloat {
+            guard !times.isEmpty, times.count == positions.count else { return 0 }
+            if k <= times[0] { return CGFloat(positions[0]) }
+            for i in 1..<times.count where k <= times[i] {
+                let t0 = times[i - 1]
+                let t1 = times[i]
+                let p0 = positions[i - 1]
+                let p1 = positions[i]
+                if t1 <= t0 { return CGFloat(p1) }
+                let ratio = (k - t0) / (t1 - t0)
+                return CGFloat(p0 + (p1 - p0) * ratio)
+            }
+            return CGFloat(positions[positions.count - 1])
+        }
     }
 
     private var segments: [SegmentLayer] = []
     private var activeCount = 0
     private(set) var renderedText = ""
     private(set) var usedRotatedVertical = false
+    var hasActiveSweepAnimation: Bool { segments.prefix(activeCount).contains(where: \.hasSweepAnimation) }
 
     override init() {
         super.init()
@@ -234,6 +264,7 @@ final class KaraokeLineLayer: CALayer {
         scale: CGFloat,
         elapsed: Double,
         lightGlass: Bool = false,
+        paused: Bool = false,
         reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ) {
         let vertical = style.vertical
@@ -294,6 +325,7 @@ final class KaraokeLineLayer: CALayer {
                 secondary: secondary,
                 scale: scale,
                 animated: animated,
+                paused: paused,
                 rotatedVertical: rotatedVertical,
                 lineStart: line.start,
                 lineDuration: lineDuration,

@@ -8,7 +8,7 @@ final class SearchModel: ObservableObject {
     @Published var selection: Int?
     var query: Task<Void, Never>?
     @Published var busy = false
-    @Published var status = ""
+    @Published var status: StatusMessage?
     init(_ track: TrackInfo) {
         title = track.title
         artist = track.artist
@@ -19,6 +19,7 @@ struct LyricSearch: View {
     let engine: Engine
     let track: TrackInfo
     @StateObject private var model: SearchModel
+    @ObservedObject private var l10n = Localization.shared
 
     init(engine: Engine, track: TrackInfo) {
         self.engine = engine
@@ -33,9 +34,9 @@ struct LyricSearch: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                TextField("歌名", text: $model.title)
-                TextField("歌手", text: $model.artist)
-                Button("搜索", action: search)
+                TextField(L10n.string("search.titlePlaceholder"), text: $model.title)
+                TextField(L10n.string("search.artistPlaceholder"), text: $model.artist)
+                Button(L10n.string("search.button"), action: search)
                     .disabled(!canSearch)
             }
             .textFieldStyle(.roundedBorder)
@@ -45,7 +46,7 @@ struct LyricSearch: View {
                 List(model.results.indices, id: \.self, selection: $model.selection) { index in
                     let item = model.results[index]
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.source)
+                        Text(L10n.localizedSource(item.origin))
                             .font(.headline)
                             .lineLimit(1)
                         Text(badgeSummary(for: item))
@@ -91,7 +92,7 @@ struct LyricSearch: View {
                         }
                         .padding(14)
                     } else if !model.busy {
-                        Text("暂无可预览的歌词")
+                        Text(L10n.string("search.emptyPreview"))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.top, 120)
@@ -108,11 +109,11 @@ struct LyricSearch: View {
 
             HStack {
                 if model.busy { ProgressView().controlSize(.small) }
-                Text(model.status)
+                Text(model.status?.text ?? "")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("使用并锁定") { choose() }
+                Button(L10n.string("search.useAndLock")) { choose() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.busy || model.selection == nil)
@@ -120,13 +121,14 @@ struct LyricSearch: View {
         }
         .padding(18)
         .frame(width: 720, height: 480)
+        .environment(\.locale, l10n.locale)
         .onAppear(perform: search)
         .onDisappear { model.query?.cancel() }
     }
 
     private func badgeSummary(for item: Lyrics) -> String {
-        let sync = item.isWordSynced ? "逐字同步" : "逐行同步"
-        return item.hasTranslation ? "\(sync) · 含译文" : sync
+        let sync = L10n.string(item.isWordSynced ? "search.badge.word" : "search.badge.line")
+        return item.hasTranslation ? L10n.format("search.badge.withTranslation", sync) : sync
     }
 
     private func versionDetail(for item: Lyrics) -> String? {
@@ -149,19 +151,21 @@ struct LyricSearch: View {
         model.selection = nil
         model.results = []
         model.busy = true
-        model.status = "正在并发查询已开启的来源…"
+        model.status = .key("search.status.searching")
         model.query = engine.search(song) { result in
             model.busy = false
             switch result {
             case .success(let matches):
                 model.results = matches
                 model.selection = matches.indices.first
-                model.status =
-                    matches.isEmpty
-                    ? "未找到匹配歌词，请检查来源或调整歌名和歌手。"
-                    : "为《\(song.title)》找到 \(matches.count) 份候选歌词"
+                if matches.isEmpty {
+                    model.status = .key("search.status.empty")
+                } else {
+                    model.status = .found(song.title, matches.count)
+                }
             case .failure(let error):
-                model.status = isCancellationError(error) ? "搜索已停止。" : "搜索失败，请检查网络和歌词来源。"
+                model.status = .key(
+                    isCancellationError(error) ? "search.status.stopped" : "search.status.failed")
             }
         }
     }
@@ -174,13 +178,13 @@ struct LyricSearch: View {
             defer { model.busy = false }
             do {
                 try await engine.select(model.results[i], for: track)
-                model.status = "已锁定 \(model.results[i].source)"
+                model.status = .locked(model.results[i].origin)
             } catch Engine.SelectionError.trackChanged {
-                model.status = "歌曲已切换，请重新打开搜索。"
+                model.status = .key("search.status.trackChanged")
             } catch Engine.SelectionError.busy {
-                model.status = "正在保存歌词，请稍后重试。"
+                model.status = .key("search.status.busy")
             } catch {
-                if !isCancellationError(error) { model.status = "保存失败，请重试。" }
+                if !isCancellationError(error) { model.status = .key("search.status.saveFailed") }
             }
         }
     }

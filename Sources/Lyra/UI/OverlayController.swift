@@ -6,9 +6,11 @@ final class OverlayController {
     private struct RenderKey: Equatable {
         enum Content: Equatable {
             case lyric(Line, String?)
+            case status(String)
             case cue(Double)
         }
         let content: Content
+        let paused: Bool
         let style: DesktopStyle
         let screenKey: String
         let backingScale: CGFloat
@@ -30,6 +32,9 @@ final class OverlayController {
     var onScreenMove: (() -> Void)?
     var onEnvironmentChange: (() -> Void)?
     var isVisible: Bool { isShowing && panel.isVisible }
+    var activeMainText: String? { isShowing ? view.activeMainText : nil }
+    var canvasAlpha: CGFloat { view.alphaValue }
+    var hasActiveSweepAnimation: Bool { view.main.hasActiveSweepAnimation }
     private(set) var drawCount = 0
     var enabled = true { didSet { if !enabled { hide() } } }
     var style = DesktopStyle.load() {
@@ -143,22 +148,27 @@ final class OverlayController {
         appearanceObservation?.invalidate()
     }
 
-    func show(current line: Line, next: Line?, elapsed: Double) {
+    func show(current line: Line, next: Line?, elapsed: Double, paused: Bool = false) {
         guard !isDragging, let screen = targetScreen, prepareForDisplay(on: screen) else { return }
         let now = CACurrentMediaTime()
         let key = RenderKey(
             content: .lyric(line, next?.text),
+            paused: paused,
             style: style,
             screenKey: screen.displayKey,
             backingScale: screen.backingScaleFactor,
             lightAppearance: view.isLightAppearance
         )
         // Skip rebuilding layers and CoreAnimation sweeps when app-switch notifications fire mid-line.
-        if isShowing, panel.isVisible, let last = lastRender, last.key == key,
-            abs(elapsed - (last.elapsed + (now - last.timestamp))) < 0.08
-        {
-            syncFloatingTools(forceBarReposition: false)
-            return
+        if isShowing, panel.isVisible, let last = lastRender, last.key == key {
+            let withinTolerance =
+                paused
+                ? abs(elapsed - last.elapsed) < 0.01
+                : abs(elapsed - (last.elapsed + (now - last.timestamp))) < 0.08
+            if withinTolerance {
+                syncFloatingTools(forceBarReposition: false)
+                return
+            }
         }
 
         let frame = screen.visibleFrame
@@ -166,10 +176,40 @@ final class OverlayController {
             180, floor((style.vertical ? frame.height : frame.width) * CGFloat(style.maxSpanRatio)))
         let size = view.draw(
             line, next: next, elapsed: elapsed, style: style,
-            tightMaxSpan: maxSpan, backingScale: screen.backingScaleFactor
+            tightMaxSpan: maxSpan, backingScale: screen.backingScaleFactor, paused: paused
         )
         drawCount += 1
         lastRender = RenderSnapshot(key: key, elapsed: elapsed, timestamp: now)
+        applyTightFrame(size: size, on: screen)
+        finishDisplay()
+    }
+
+    func showStatus(_ text: String, paused: Bool = false) {
+        guard !isDragging, let screen = targetScreen, prepareForDisplay(on: screen) else { return }
+        let key = RenderKey(
+            content: .status(text),
+            paused: paused,
+            style: style,
+            screenKey: screen.displayKey,
+            backingScale: screen.backingScaleFactor,
+            lightAppearance: view.isLightAppearance
+        )
+        if isShowing, panel.isVisible, let last = lastRender, last.key == key {
+            syncFloatingTools(forceBarReposition: false)
+            return
+        }
+
+        let frame = screen.visibleFrame
+        let maxSpan = max(
+            180, floor((style.vertical ? frame.height : frame.width) * CGFloat(style.maxSpanRatio)))
+        let statusLine = Line(start: 0, end: 1, words: [Word(start: 0, end: 1, text: text)])
+        let size = view.draw(
+            statusLine, next: nil, elapsed: 0, style: style,
+            tightMaxSpan: maxSpan, backingScale: screen.backingScaleFactor,
+            paused: paused, convertScript: false
+        )
+        drawCount += 1
+        lastRender = RenderSnapshot(key: key, elapsed: 0, timestamp: CACurrentMediaTime())
         applyTightFrame(size: size, on: screen)
         finishDisplay()
     }
@@ -180,6 +220,7 @@ final class OverlayController {
         let elapsed = max(0, total - remaining)
         let key = RenderKey(
             content: .cue(total),
+            paused: false,
             style: style,
             screenKey: screen.displayKey,
             backingScale: screen.backingScaleFactor,
@@ -249,8 +290,7 @@ final class OverlayController {
     }
 
     private func prepareForDisplay(on screen: NSScreen) -> Bool {
-        let capturing = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.screencaptureui")
-            .isEmpty
+        let capturing = ScreenCapture.isActive
         guard enabled, !style.hidden(fullScreen: screen.isShowingFullScreenApp, capturing: capturing) else {
             hide()
             return false

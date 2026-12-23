@@ -3,32 +3,56 @@ import SwiftUI
 
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
+    private static let maxStatusWidth: CGFloat = 230
+
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private let updateItem = UpdateService.shared.menuItem()
-    private let statusLine = NSMenuItem(title: "等待播放…", action: nil, keyEquivalent: "")
+    private let statusLine = NSMenuItem(title: L10n.string("status.waiting"), action: nil, keyEquivalent: "")
+    private let detailLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let offsetLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var settingsWindow: NSWindow?
+    private var settingsTabs: PreferencesTabsController?
     private var searchWindow: NSWindow?
-    private let toggleItem = NSMenuItem(title: "显示歌词", action: #selector(toggle), keyEquivalent: "")
-    private let lockItem = NSMenuItem(title: "锁定位置", action: #selector(toggleLock), keyEquivalent: "")
-    private let earlierItem = NSMenuItem(title: "歌词提前 0.1 秒", action: #selector(earlier), keyEquivalent: "")
-    private let laterItem = NSMenuItem(title: "歌词延后 0.1 秒", action: #selector(later), keyEquivalent: "")
-    private let resetOffsetItem = NSMenuItem(title: "重置时间偏移", action: #selector(resetOffset), keyEquivalent: "")
-    private let searchItem = NSMenuItem(title: "搜索并选择歌词…", action: #selector(search), keyEquivalent: "")
-    private let importItem = NSMenuItem(title: "导入并锁定歌词…", action: #selector(importLyrics), keyEquivalent: "")
-    private let reloadItem = NSMenuItem(title: "重新获取歌词", action: #selector(reload), keyEquivalent: "")
+    let miniCard: MiniCardController
+    private let toggleItem = NSMenuItem(
+        title: L10n.string("menu.showLyrics"), action: #selector(toggle), keyEquivalent: "")
+    private let miniCardItem = NSMenuItem(
+        title: L10n.string("menu.miniCard"), action: #selector(toggleMiniCard), keyEquivalent: "l")
+    private let lockItem = NSMenuItem(
+        title: L10n.string("menu.lockPosition"), action: #selector(toggleLock), keyEquivalent: "")
+    private let earlierItem = NSMenuItem(
+        title: L10n.string("menu.earlier"), action: #selector(earlier), keyEquivalent: "")
+    private let laterItem = NSMenuItem(title: L10n.string("menu.later"), action: #selector(later), keyEquivalent: "")
+    private let resetOffsetItem = NSMenuItem(
+        title: L10n.string("menu.resetOffset"), action: #selector(resetOffset), keyEquivalent: "")
+    private let searchItem = NSMenuItem(
+        title: L10n.string("menu.searchLyrics"), action: #selector(search), keyEquivalent: "")
+    private let importItem = NSMenuItem(
+        title: L10n.string("menu.importLyrics"), action: #selector(importLyrics), keyEquivalent: "")
+    private let reloadItem = NSMenuItem(
+        title: L10n.string("menu.reloadLyrics"), action: #selector(reload), keyEquivalent: "")
+    private let settingsItem = NSMenuItem(
+        title: L10n.string("menu.settings"), action: #selector(settings), keyEquivalent: ",")
+    private let quitItem = NSMenuItem(title: L10n.string("menu.quit"), action: #selector(quit), keyEquivalent: "q")
     private unowned let engine: Engine
 
     init(engine: Engine) {
         self.engine = engine
+        self.miniCard = MiniCardController(engine: engine)
         super.init()
+
+        miniCard.onSearch = { [weak self] in self?.openSearch() }
+        miniCard.onSettings = { [weak self] in self?.openSettings() }
 
         menu.autoenablesItems = false
         menu.delegate = self
         statusLine.isEnabled = false
+        detailLine.isEnabled = false
+        detailLine.isHidden = true
         offsetLine.isEnabled = false
         menu.addItem(statusLine)
+        menu.addItem(detailLine)
         menu.addItem(offsetLine)
         menu.addItem(.separator())
 
@@ -37,6 +61,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         attach(toggleItem)
+        attach(miniCardItem)
         attach(lockItem)
         menu.addItem(.separator())
         attach(earlierItem)
@@ -47,9 +72,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         attach(importItem)
         attach(reloadItem)
         menu.addItem(.separator())
-        attach(NSMenuItem(title: "设置…", action: #selector(settings), keyEquivalent: ","))
+        attach(settingsItem)
         menu.addItem(updateItem)
-        attach(NSMenuItem(title: "退出 Lyra", action: #selector(quit), keyEquivalent: "q"))
+        attach(quitItem)
 
         item.button?.image = StatusBarIcon.makeImage()
         item.menu = menu
@@ -58,13 +83,96 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func setMenuBarVisible(_ visible: Bool) { item.isVisible = visible }
 
-    func setStatus(_ text: String) { statusLine.title = text }
+    func setStatus(_ primary: String, detail: String? = nil) {
+        let truncatedPrimary = Self.truncateMenuText(primary, maxWidth: Self.maxStatusWidth)
+        statusLine.title = truncatedPrimary
+        statusLine.toolTip = truncatedPrimary == primary ? nil : primary
+
+        let cleanDetail = detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        detailLine.isHidden = cleanDetail.isEmpty
+        if !cleanDetail.isEmpty {
+            let truncatedDetail = Self.truncateMenuText(cleanDetail, maxWidth: Self.maxStatusWidth)
+            detailLine.title = truncatedDetail
+            detailLine.toolTip = truncatedDetail == cleanDetail ? nil : cleanDetail
+        } else {
+            detailLine.title = ""
+            detailLine.toolTip = nil
+        }
+    }
+
+    /// Truncates long menu titles to fit within `maxWidth` points so long track titles never stretch `NSMenu`.
+    static func truncateMenuText(
+        _ text: String,
+        maxWidth: CGFloat = maxStatusWidth,
+        font: NSFont = .menuFont(ofSize: 0)
+    ) -> String {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        func width(_ s: String) -> CGFloat {
+            ceil((s as NSString).size(withAttributes: attrs).width)
+        }
+        guard width(text) > maxWidth else { return text }
+
+        let chars = Array(text)
+        let ellipsis = "…"
+        var lo = 0
+        var hi = chars.count
+        var best = ellipsis
+        while lo <= hi {
+            let mid = (lo + hi) / 2
+            let candidate = String(chars.prefix(mid)).trimmingCharacters(in: .whitespacesAndNewlines) + ellipsis
+            if width(candidate) <= maxWidth {
+                best = candidate
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        return best
+    }
 
     func openSettings() { settings() }
 
     func openSearch() { search() }
 
     func toggleLockFromBar() { toggleLock() }
+
+    func toggleMiniCardFromMenu() { toggleMiniCard() }
+
+    func applyStyle(_ style: DesktopStyle) { miniCard.applyStyle(style) }
+
+    func bringMiniCardToFrontIfVisible() -> Bool { miniCard.bringToFrontIfVisible() }
+
+    func refreshLocalization() {
+        toggleItem.title = L10n.string("menu.showLyrics")
+        miniCardItem.title = L10n.string("menu.miniCard")
+        lockItem.title = L10n.string("menu.lockPosition")
+        earlierItem.title = L10n.string("menu.earlier")
+        laterItem.title = L10n.string("menu.later")
+        resetOffsetItem.title = L10n.string("menu.resetOffset")
+        searchItem.title = L10n.string("menu.searchLyrics")
+        importItem.title = L10n.string("menu.importLyrics")
+        reloadItem.title = engine.pinned ? L10n.string("menu.unlockAndReload") : L10n.string("menu.reloadLyrics")
+        settingsItem.title = L10n.string("menu.settings")
+        updateItem.title = UpdateService.shared.title
+        quitItem.title = L10n.string("menu.quit")
+        offsetLine.title = L10n.format("menu.currentOffset", engine.currentOffset)
+
+        if let tabs = settingsTabs {
+            let titles: [(String, String)] = [
+                (L10n.string("settings.tab.appearance"), "paintbrush"),
+                (L10n.string("settings.tab.general"), "gearshape"),
+                (L10n.string("settings.tab.library"), "music.note.list"),
+            ]
+            for (index, (title, symbol)) in titles.enumerated() where tabs.tabViewItems.indices.contains(index) {
+                tabs.tabViewItems[index].label = title
+                tabs.tabViewItems[index].image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+            }
+            if tabs.tabViewItems.indices.contains(tabs.selectedTabViewItemIndex) {
+                settingsWindow?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label
+            }
+        }
+        searchWindow?.title = L10n.string("search.windowTitle")
+    }
 
     func showMenu(from anchor: NSView) {
         menuWillOpen(menu)
@@ -130,6 +238,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         updateItem.isEnabled = UpdateService.shared.canCheck
         let hasTrack = engine.hasTrack
         toggleItem.state = engine.overlayEnabled ? .on : .off
+        toggleItem.isEnabled = !engine.overlayEnabled || engine.desktop.style.showMenuBarIcon || miniCard.isOpen
+        miniCardItem.state = miniCard.isOpen ? .on : .off
         lockItem.state = engine.desktop.style.locked ? .on : .off
         earlierItem.isEnabled = hasTrack
         laterItem.isEnabled = hasTrack
@@ -137,12 +247,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         searchItem.isEnabled = hasTrack
         importItem.isEnabled = hasTrack && !engine.editing
         reloadItem.isEnabled = hasTrack && !engine.editing
-        reloadItem.title = engine.pinned ? "解除锁定并重新获取" : "重新获取歌词"
+        reloadItem.title = engine.pinned ? L10n.string("menu.unlockAndReload") : L10n.string("menu.reloadLyrics")
         offsetLine.isHidden = !hasTrack
-        offsetLine.title = String(format: "当前歌曲偏移：%+.1f 秒", engine.currentOffset)
+        offsetLine.title = L10n.format("menu.currentOffset", engine.currentOffset)
     }
 
-    @objc private func toggle() { engine.overlayEnabled.toggle() }
+    @objc private func toggle() {
+        if engine.overlayEnabled && !engine.desktop.style.showMenuBarIcon && !miniCard.isOpen { return }
+        engine.overlayEnabled.toggle()
+    }
+    @objc private func toggleMiniCard() { miniCard.toggle() }
     @objc private func earlier() { engine.adjustOffset(by: 0.1) }
     @objc private func later() { engine.adjustOffset(by: -0.1) }
     @objc private func resetOffset() { engine.resetOffset() }
@@ -159,19 +273,25 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func makeSettingsWindow() -> NSWindow {
-        let contentSize = NSSize(width: 740, height: 520)
+        let contentSize = NSSize(width: 780, height: 540)
         let tabs = PreferencesTabsController()
         tabs.tabStyle = .toolbar
         tabs.transitionOptions = []
         tabs.preferredContentSize = contentSize
 
         let items: [(String, String, AnyView)] = [
-            ("外观", "paintbrush", AnyView(AppearanceSettings(model: engine.desktop))),
+            (L10n.string("settings.tab.appearance"), "paintbrush", AnyView(AppearanceSettings(model: engine.desktop))),
             (
-                "通用", "gearshape",
-                AnyView(GeneralSettings(overlay: engine.overlay, output: engine.output, model: engine.desktop))
+                L10n.string("settings.tab.general"), "gearshape",
+                AnyView(
+                    GeneralSettings(
+                        overlay: engine.overlay, miniCard: miniCard,
+                        output: engine.output, model: engine.desktop))
             ),
-            ("曲库", "music.note.list", AnyView(LibrarySettings(engine: engine, model: engine.desktop))),
+            (
+                L10n.string("settings.tab.library"), "music.note.list",
+                AnyView(LibrarySettings(engine: engine, model: engine.desktop))
+            ),
         ]
         for (title, symbol, rootView) in items {
             let hosting = NSHostingController(rootView: rootView)
@@ -181,11 +301,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             tab.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
             tabs.addTabViewItem(tab)
         }
+        settingsTabs = tabs
 
         let win = NSWindow(contentViewController: tabs)
         win.styleMask = [.titled, .closable, .miniaturizable]
         win.toolbarStyle = .preference
-        win.title = "外观"
+        win.title = L10n.string("settings.tab.appearance")
         win.setContentSize(contentSize)
         win.isReleasedWhenClosed = false
         win.center()
@@ -212,7 +333,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func search() {
         guard let track = engine.track else { return }
         searchWindow?.close()
-        searchWindow = makeWindow("选择歌词", LyricSearch(engine: engine, track: track))
+        searchWindow = makeWindow(L10n.string("search.windowTitle"), LyricSearch(engine: engine, track: track))
         NSApp.activate(ignoringOtherApps: true)
         searchWindow?.makeKeyAndOrderFront(nil)
     }

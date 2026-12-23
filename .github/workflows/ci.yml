@@ -28,7 +28,7 @@ jobs:
           python3 -B -m unittest discover -s scripts
           swift format lint --strict -r Sources Tests Package.swift scripts/verify-update.swift
           for script in scripts/*.sh; do bash -n "$script"; done
-          plutil -lint Resources/Info.plist
+          plutil -lint Resources/Info.plist Sources/Lyra/Resources/*.lproj/*.strings
       - name: Run offline tests
         run: swift test -Xswiftc -warnings-as-errors
       - name: Build universal app and verify archive
