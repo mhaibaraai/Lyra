@@ -25,18 +25,16 @@
   <sub>Built with Swift 6 & native macOS frameworks · Word-by-word karaoke · Horizontal & vertical CJK · 8 concurrent sources</sub>
 </p>
 
-Lyra floats the current line effortlessly over your macOS desktop as you listen. Words illuminate smoothly in time with the vocals when word-level timing is available, and fall back gracefully to line-by-line sync otherwise. The second line automatically shows a translation when present, or previews the next line so you can sing along. Pause and the overlay fades out; seek and it snaps right back; during long intros or instrumental breaks it steps out of the way and cues the vocals with three gentle dots.
-
-> [!NOTE]
-> The app's UI is currently in Simplified Chinese. English equivalents for key menu and settings labels are provided below.
+Lyra floats the current line effortlessly over your macOS desktop as you listen. Words illuminate smoothly in time with the vocals when word-level timing is available, and fall back gracefully to line-by-line sync otherwise. The second line automatically shows a translation when present, or previews the next line so you can sing along. Pause and the overlay holds the current line softly dimmed without animation; missing lyrics and idle playback stay clearly indicated; seek and it snaps right back; during long intros or instrumental breaks it steps out of the way and cues the vocals with three gentle dots.
 
 ---
 
 ## Highlights
 
-- **Pure Native**: Written in Swift 6 using AppKit, SwiftUI, and CoreAnimation — with Sparkle 2 for software updates. Ships as a lightweight Universal binary for Apple Silicon and Intel.
+- **Pure Native & Bilingual**: Written in Swift 6 using AppKit, SwiftUI, and CoreAnimation — with Sparkle 2 for software updates. Ships as a lightweight Universal binary for Apple Silicon and Intel, with full English and Simplified Chinese UI (automatically follows your macOS language or switches live under Settings → General).
 - **Word-by-Word Karaoke & Smart Second Line**: Smooth progressive word highlight; configure the second line as Auto, Next Line, Translation, or Single Line.
 - **Horizontal & True Vertical CJK Layout**: Drag anywhere, lock to let clicks pass through, and remember horizontal and vertical coordinates independently per display. Vertical mode keeps CJK and Hangul upright while rotating Latin words clockwise, with built-in Simplified / Traditional / Original Chinese conversion (automatically skipping Japanese Kana).
+- **Standalone Mini Lyric Card**: Toggle from the menu bar or press <kbd>⌘</kbd> + <kbd>L</kbd> while Lyra is active. The card works independently of the desktop overlay. Rests as a clean 1:1 album cover and reveals playback controls, a scrubbable progress bar, and toolbar on cover hover; dragging the window taller or wider dynamically reveals scrolling bilingual lyrics with click-to-seek.
 - **8 Concurrent Sources + Cross-Source Translation Alignment**: Queries AMLL TTML DB, Kugou (KRC), NetEase (YRC), QQ Music (QRC), Kuwo (LRCX), LRCLIB, VIBE, and PetitLyrics in parallel, ranking candidates by metadata accuracy, timing precision, word sync, and translations. When a word-timed lyric lacks a Chinese translation, Lyra aligns matching lines from another source while preserving original word timing (**no machine translation**).
 - **Precision Sync & Per-Device Latency**: Fine-tune individual tracks in `±0.1 s` steps, and calibrate each audio output device in `±10 ms` steps (ideal when switching between Bluetooth headphones and speakers). Both offsets combine automatically.
 - **Cross-Player Sharing & Local Lock**: A local recording index lets Apple Music and Spotify share cached lyrics and offsets for the same track. Manually search with bilingual previews and lock your pick, or import local LRC, Enhanced LRC, YRC, KRC, or TTML files (up to 2 MB).
@@ -79,7 +77,7 @@ Lyra floats the current line effortlessly over your macOS desktop as you listen.
   <img src="docs/images/appearance.png" width="720" alt="Appearance settings with live light/dark preview alongside layout, font, and palette controls">
 </p>
 <p align="center">
-  <sub>Appearance (外观): live preview on dark & light backgrounds alongside orientation, second-line, typography, and 6 color palettes</sub>
+  <sub>Appearance: live preview on dark & light backgrounds alongside orientation, second-line, typography, and 6 color palettes</sub>
 </p>
 
 <p align="center">
@@ -87,7 +85,7 @@ Lyra floats the current line effortlessly over your macOS desktop as you listen.
   <a href="docs/images/library.png"><img src="docs/images/library.png" width="48%" alt="Library settings with 8 toggleable and reorderable lyrics sources"></a>
 </p>
 <p align="center">
-  <sub>Left: General (通用) — hover actions, full-screen & screenshot hiding, multi-display & audio sync · Right: Library (曲库) — 8 toggleable, drag-to-reorder sources</sub>
+  <sub>Left: General — language, hover actions, full-screen & screenshot hiding, multi-display & audio sync · Right: Library — 8 toggleable, drag-to-reorder sources</sub>
 </p>
 
 ---
@@ -129,15 +127,15 @@ open build/Lyra.app
 ### First Run
 
 1. Launch Lyra and play a song in Apple Music or Spotify. When macOS prompts, grant Automation permission so Lyra can read playback info.
-2. Click the music note icon in the menu bar. Press <kbd>⌘</kbd> + <kbd>,</kbd> for Settings (设置) and <kbd>⌘</kbd> + <kbd>Q</kbd> to quit.
-3. To reposition lyrics, uncheck Lock Position (锁定位置), drag the overlay where you like, and lock it again to restore click-through.
+2. Click the music note icon in the menu bar. Press <kbd>⌘</kbd> + <kbd>,</kbd> for Settings and <kbd>⌘</kbd> + <kbd>Q</kbd> to quit.
+3. To reposition lyrics, uncheck Lock Position, drag the overlay where you like, and lock it again to restore click-through.
 
 ### Software Updates
 
-Choose Check for Updates… (检查更新…) from the menu bar, or configure options under Settings → General → Software Updates (设置 → 通用 → 软件更新). By default, Lyra checks GitHub once a day for stable releases without sending any playback or personal data. Automatic download and install on quit is off by default and requires your confirmation. Homebrew installations also support in-app updates; older versions without an update menu only need one manual upgrade.
+Choose Check for Updates… from the menu bar, or configure options under Settings → General → Software Updates. By default, Lyra checks GitHub once a day for stable releases without sending any playback or personal data. Automatic download and install on quit is off by default and requires your confirmation. Homebrew installations also support in-app updates; older versions without an update menu only need one manual upgrade.
 
 > [!TIP]
-> **Prefer strictly local / offline lyrics?** Pause playback before opening Lyra, go to Settings → Library (设置 → 曲库) to disable all online sources, and turn off automatic update checks under Settings → General → Software Updates (设置 → 通用 → 软件更新). All 8 sources are enabled by default. See [Privacy & Local Storage](#privacy--local-storage).
+> **Prefer strictly local / offline lyrics?** Pause playback before opening Lyra, go to Settings → Library to disable all online sources, and turn off automatic update checks under Settings → General → Software Updates. Disabling all online sources also stops Spotify cover downloads. Local Apple Music artwork remains available. All 8 sources are enabled by default. See [Privacy & Local Storage](#privacy--local-storage).
 
 ---
 
@@ -145,18 +143,18 @@ Choose Check for Updates… (检查更新…) from the menu bar, or configure op
 
 | Situation | What to do |
 | --- | --- |
-| Matched a cover, live, or wrong version | Open Search (搜索并选择歌词). Edit the title or artist, compare albums, word-sync badges, and bilingual previews, then click Use and Lock (使用并锁定). |
-| You have a better local lyric file | Choose Import and Lock (导入并锁定歌词). Supports LRC, Enhanced LRC, YRC, KRC, and TTML up to 2 MB; Lyra keeps a local copy. |
-| Want automatic matching back | Choose Unlock and Fetch Again (解除锁定并重新获取). For unlocked tracks, Fetch Again (重新获取歌词) bypasses the automatic cache. |
-| One track is slightly ahead or behind | Use Earlier 0.1s (歌词提前 0.1 秒) or Later 0.1s (歌词延后 0.1 秒) in the menu, or Reset Offset (重置时间偏移). |
-| Every track is off on Bluetooth headphones | Go to General → Audio Sync (通用 → 音频同步) and tune the output device in 10 ms steps (positive delays, negative advances). Combines with per-track offset. |
-| Stuck on "Waiting for playback" (等待播放…) | Check System Settings → Privacy & Security → Automation. Rebuilding with a new local ad hoc signature may require re-granting permission. |
+| Matched a cover, live, or wrong version | Open Search & Select Lyrics…. Edit the title or artist, compare albums, word-sync badges, and bilingual previews, then click Use and Lock. |
+| You have a better local lyric file | Choose Import & Lock Lyrics…. Supports LRC, Enhanced LRC, YRC, KRC, and TTML up to 2 MB; Lyra keeps a local copy. |
+| Want automatic matching back | Choose Unlock & Fetch Again. For unlocked tracks, Fetch Lyrics Again bypasses the automatic cache. |
+| One track is slightly ahead or behind | Use Earlier 0.1s or Later 0.1s in the menu, or Reset Offset. |
+| Every track is off on Bluetooth headphones | Go to Settings → General → Audio Sync and tune the output device in 10 ms steps (positive delays, negative advances). Combines with per-track offset. |
+| Stuck on "Waiting for Playback" | Check System Settings → Privacy & Security → Automation. Rebuilding with a new local ad hoc signature may require re-granting permission. |
 
 ---
 
 ## How Matching Works
 
-Lyra checks sources in this order and skips network requests whenever a local match hits during normal playback:
+Lyra checks sources in this order and skips online lyric queries whenever a local match hits during normal playback:
 
 1. **Manually locked / imported local copy** (highest priority)
 2. **Embedded synced lyrics from Apple Music** (note: scrolling lyrics visible inside Music.app are not always exposed to external apps)
@@ -191,7 +189,8 @@ Third-party endpoints may change over time. Toggle individual sources, drag to r
 
 - **Local Storage**: Lives under `~/Library/Application Support/Lyra/`. `lyrics/` stores automatic caches, locked copies, and unmatched track records; `recordings.json` shares lyrics and offsets between Apple Music and Spotify when title, artist, and edition tags match within 1 second of duration.
 - **Clear Automatic Cache**: Removes only auto-downloaded lyrics while preserving locked copies, local imports, offsets, and unmatched records. The AMLL catalog index is stored separately in the system caches directory.
-- **Hide During Screenshots**: Enabled by default. Lyra excludes its overlay and hover controls from system capture and hides them when macOS screenshot tools are detected. Third-party capture or screen-sharing tools may still record them — toggle off Show Lyrics (显示歌词) when privacy is critical.
+- **Mini Lyric Card & Album Artwork**: Artwork is fetched on demand only while the Mini Lyric Card window is open. For Apple Music, Lyra reads embedded artwork directly from the local app without network requests. For Spotify, when at least one online lyric source is enabled, Lyra downloads the cover image from Spotify's official image CDN (`scdn.co`, `spotifycdn.com`) into a bounded in-memory cache (no cookies, no disk cache).
+- **Hide During Screenshots**: Enabled by default. Lyra asks macOS to exclude lyric windows from capture. It temporarily hides both the overlay and the Mini Lyric Card while it detects the system screenshot tool. Third-party capture or screen-sharing tools may still record them — toggle off Show Lyrics and Mini Lyric Card when privacy is critical.
 
 ---
 
