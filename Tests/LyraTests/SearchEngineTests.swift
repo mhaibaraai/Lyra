@@ -307,8 +307,16 @@ private struct MockCandidateProvider: LyricsProvider {
 }
 
 @Test func librarySourceRecommendedOrder() {
-    #expect(LibrarySource.recommendedOrder == [.amll, .kugou, .netease, .qq, .kuwo, .lrclib, .vibe, .petitlyrics])
-    #expect(LibrarySource.allCases.count == 8)
+    #expect(
+        LibrarySource.recommendedOrder == [
+            .appleMusic, .amll, .kugou, .netease, .qq, .kuwo, .lrclib, .vibe, .petitlyrics,
+        ]
+    )
+    #expect(LibrarySource.allCases.count == 9)
+    #expect(!LibrarySource.appleMusic.defaultEnabled)
+    for source in LibrarySource.allCases where source != .appleMusic {
+        #expect(source.defaultEnabled)
+    }
 }
 
 private actor CountingFailProvider: LyricsProvider {

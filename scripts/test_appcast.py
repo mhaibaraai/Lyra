@@ -56,13 +56,24 @@ class FeedTests(unittest.TestCase):
             self.feed()
 
     def test_extract_notes_and_render_html(self):
-        changelog = "# 更新日志\n\n## [v0.2.0] - 2026-12-18\n\n### 新增\n\n- 自动更新\n\n说明段落\n\n## [v0.1.0] - 2026-12-17\n\n- 初始版本\n"
+        changelog = (
+            "# 更新日志\n\n"
+            "## [v0.2.0] - 2026-12-18\n\n"
+            "### 新增\n\n"
+            "- **自动更新**：支持 `Sparkle 2` 一键升级\n\n"
+            "说明段落\n\n"
+            "## [v0.1.0] - 2026-12-17\n\n"
+            "- 初始版本\n\n"
+            "[v0.2.0]: https://github.com/mhaibaraai/Lyra/compare/v0.1.0...v0.2.0\n"
+            "[v0.1.0]: https://github.com/mhaibaraai/Lyra/releases/tag/v0.1.0\n"
+        )
         notes = extract_notes(changelog, "0.2.0")
-        self.assertEqual(notes, "### 新增\n\n- 自动更新\n\n说明段落")
+        self.assertEqual(notes, "### 新增\n\n- **自动更新**：支持 `Sparkle 2` 一键升级\n\n说明段落")
         self.assertEqual(
             render_notes_html(notes),
-            "<h3>新增</h3>\n<ul>\n<li>自动更新</li>\n</ul>\n<p>说明段落</p>",
+            "<h3>新增</h3>\n<ul>\n<li><strong>自动更新</strong>：支持 <code>Sparkle 2</code> 一键升级</li>\n</ul>\n<p>说明段落</p>",
         )
+        self.assertEqual(extract_notes(changelog, "0.1.0"), "- 初始版本")
         with self.assertRaisesRegex(ValueError, "Missing release notes"):
             extract_notes(changelog, "9.9.9")
         with self.assertRaisesRegex(ValueError, "Empty release notes"):

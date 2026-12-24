@@ -21,7 +21,7 @@
   <img src="docs/images/overlay-horizontal.png" width="540" alt="Lyra 横排桌面歌词：逐字卡拉 OK 扫光与中英双语对照">
 </p>
 <p align="center">
-  <sub>逐字卡拉 OK · 真·竖排 CJK · 自适应迷你歌词卡片 · 8 源并发补译 · 纯 Swift 6 与 AppKit 原生构建</sub>
+  <sub>逐字卡拉 OK · 真·竖排 CJK · 自适应迷你歌词卡片 · 9 源并发补译 · 纯 Swift 6 与 AppKit 原生构建</sub>
 </p>
 
 ---
@@ -31,7 +31,7 @@
 - **逐字卡拉 OK 与智能双行** — 原生逐字平滑点亮，无逐字时间轴时自然回退至逐句同步；第二行支持「自动 / 下一句 / 译文 / 单行」，暂停时柔和定格当前句，长前奏或间奏以三枚渐进圆点轻声提示。
 - **独立迷你歌词卡片（<kbd>⌘L</kbd>）** — 与桌面悬浮歌词独立共存。拉动窗口尺寸即可在三种形态间无缝切换：1:1 纯净专辑封面（悬停浮现播控与进度条）、宽屏左右分栏、竖屏上下侧栏，支持点击任意歌词行跳转进度。
 - **真·竖排 CJK 排版** — 中日韩汉字直立、英文顺时针旋转；内置简繁转换（自动跳过日文假名行）；锁定后鼠标穿透，并按显示器分别记忆横竖排坐标。
-- **8 源并发匹配与跨源补译** — 并发检索 AMLL 社区曲库、酷狗、网易云、QQ 音乐、酷我、LRCLIB、VIBE 与 PetitLyrics。当逐字版缺少译文时，自动跨源对齐借用人工译文并保留原始逐字时间（**不做机器翻译**）。
+- **9 源并发匹配与跨源补译** — 开箱并发检索 8 个免登录来源（AMLL 社区曲库、酷狗、网易云、QQ 音乐、酷我、LRCLIB、VIBE 与 PetitLyrics），并可选接入 Apple Music 官方订阅源（默认关闭）补齐独占现场与新歌。当逐字版缺少译文时，自动跨源对齐借用人工译文并保留原始逐字时间（**不做机器翻译**）。
 - **精准同步与跨端共享** — 单曲偏移（`±0.1s`）与按音频输出设备延时校准（`±10ms`）自动叠加；本地录音索引让 Apple Music 与 Spotify 共享同一首歌的歌词和偏移。
 - **克制的原生体验** — 基于 Swift 6、AppKit、SwiftUI、CoreAnimation 与 Sparkle 2 构建，原生双语界面、3 种底框、6 套配色 + 自定义取色、悬停控制条，默认开启全屏与截图自动隐藏。
 
@@ -93,8 +93,8 @@
 
 <p align="center">
   <a href="docs/images/settings-general.png"><img src="docs/images/settings-general.png" width="48%" alt="通用设置：界面语言、迷你歌词卡片、悬停交互、显示器选择与音频同步"></a>
-  <a href="docs/images/settings-library.png"><img src="docs/images/settings-library.png" width="48%" alt="曲库设置：8 个在线来源独立开关与拖拽排序"></a>
-  <br><sub><b>左：</b>通用设置（语言、迷你卡片、悬停条、多屏与音频同步） · <b>右：</b>曲库设置（8 源独立开关与拖拽排序）</sub>
+  <a href="docs/images/settings-library.png"><img src="docs/images/settings-library.png" width="48%" alt="曲库设置：9 个在线来源独立开关与拖拽排序"></a>
+  <br><sub><b>左：</b>通用设置（语言、迷你卡片、悬停条、多屏与音频同步） · <b>右：</b>曲库设置（9 源独立开关、拖拽排序与可选 Apple Music 连接）</sub>
 </p>
 
 ### 与同类工具的定位区别
@@ -146,7 +146,8 @@ brew install --cask mhaibaraai/tap/lyra
 
 | 场景 | 处理方式 |
 | --- | --- |
-| 匹配到翻唱、现场版或错误版本 | 打开**搜索并选择歌词…**，对比双语预览与逐字标记后点击**使用并锁定**。 |
+| 匹配到翻唱、现场版或错误版本 | 打开**搜索并选择歌词…**（无精准命中或手动改词时会自动放宽版本与时长条件），对比双语预览与逐字标记后点击**使用并锁定**。 |
+| Apple Music 独占现场或最新发行曲目 | 在**设置 → 曲库 → Apple Music 官方歌词（可选）**连接个人订阅账号，直接获取官方逐字歌词与译文。 |
 | 使用本地精准歌词文件 | 选择**导入并锁定歌词…**，支持 `LRC`、增强 LRC、`YRC`、`KRC`、`TTML`（上限 2 MB）。 |
 | 单首歌曲偏快或偏慢 | 在菜单使用**歌词提前 0.1 秒** / **延后 0.1 秒**或一键**重置时间偏移**。 |
 | 蓝牙耳机整体不同步 | 前往**设置 → 通用 → 音频同步**按当前输出设备微调（步长 `10ms`，与单曲偏移自动叠加）。 |
@@ -157,17 +158,19 @@ brew install --cask mhaibaraai/tap/lyra
 
 ## 来源、隐私与本地存储
 
-Lyra **不读取**播放器账号与浏览器登录态，**不上报**任何遥测数据。查找顺序为：**手动锁定 / 本地导入** → **Apple Music 内嵌同步歌词** → **本地自动缓存** → **8 源并发查询**（命中本地即不联网）。
+Lyra **不读取**本机播放器账号与 Safari / Chrome 浏览器登录态，**不上报**任何遥测数据。查找顺序为：**手动锁定 / 本地导入** → **Apple Music 内嵌同步歌词** → **本地自动缓存** → **9 源并发查询**（默认开启 8 个免登录源，外加 1 个默认关闭的可选 Apple Music 官方源；命中本地即不联网）。
 
+- **可选 Apple Music 来源**：默认关闭。仅当您主动通过应用内独立临时窗口登录（获取凭据后立即清理临时网页数据）或手动粘贴 `media-user-token` 时启用；凭据仅保存于 macOS 系统钥匙串、仅发往 `amp-api.music.apple.com`，断开连接时立即清除。
 - **本地数据**：存放于 `~/Library/Application Support/Lyra/`（`lyrics/` 存缓存与锁定副本，`recordings.json` 供时长差 ≤ 1 秒的同版本曲目跨播放器共享）。清理自动缓存会保留手动锁定与时间偏移。
 - **专辑封面**：仅在打开迷你卡片时按需读取——Apple Music 直读本地内嵌封面；Spotify 在至少开启一个在线源时从官方图片 CDN（`scdn.co`、`spotifycdn.com`）拉取至受限内存缓存（无 Cookie、不落盘）。
 - **截图时隐藏**：默认开启，请求系统排除捕获并在检测到系统截图工具时暂时隐藏桌面歌词与迷你卡片。
 
 <details>
-<summary>展开查看全部 8 个在线来源、请求域名与发送字段</summary>
+<summary>展开查看全部 9 个在线来源、请求域名与发送字段</summary>
 
 | 来源 | 特色能力 | 请求域名 | 发送信息 |
 | --- | --- | --- | --- |
+| Apple Music *(可选，默认关闭)* | 官方逐字 · 双语译文 | `music.apple.com`、`amp-api.music.apple.com` | 歌名、歌手、区服、曲目 ID 与系统钥匙串凭据 |
 | [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) | 精校逐字 · 译文 | `fastly.jsdelivr.net`、`cdn.jsdelivr.net`、`raw.githubusercontent.com`、`api.amll.dev` | Spotify ID，或本机匹配索引后拉取歌词 |
 | 酷狗音乐 | KRC 逐字 · 译文 | `songsearch.kugou.com`、`krcs.kugou.com`、`lyrics.kugou.com` | 歌名、歌手、时长、曲目哈希与歌词 ID |
 | 网易云音乐 | YRC 逐字 · 译文 | `music.163.com` | 歌名、歌手与曲目 ID |

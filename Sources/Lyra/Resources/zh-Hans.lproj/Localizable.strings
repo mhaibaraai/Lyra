@@ -218,6 +218,7 @@
 "library.trackCount.other" = "%d 首";
 
 /* Lyrics Sources */
+"source.appleMusic.name" = "Apple Music";
 "source.amll.name" = "AMLL 社区曲库";
 "source.kugou.name" = "酷狗音乐";
 "source.netease.name" = "网易云音乐";
@@ -228,6 +229,7 @@
 "source.vibe.name" = "VIBE";
 "source.petitlyrics.name" = "PetitLyrics";
 "source.local.name" = "本地";
+"source.appleMusic.capability" = "官方逐字 · 译文（需订阅）";
 "source.amll.capability" = "精校逐字 · 译文";
 "source.kugou.capability" = "KRC 逐字 · 译文";
 "source.netease.capability" = "YRC 逐字 · 译文";
@@ -237,6 +239,27 @@
 "source.vibe.capability" = "韩语同步专补";
 "source.petitlyrics.capability" = "日语逐字 · 同步专补";
 "source.withTranslation" = "%@ · 含%@译文";
+
+/* Apple Music Optional Source */
+"library.appleMusic.section" = "Apple Music 官方歌词（可选）";
+"library.appleMusic.footer" = "连接您自己的 Apple Music 订阅账号后，可获取独占现场与新歌的官方逐字歌词及译文。凭据仅保存在本机系统钥匙串，不会上传或共享。";
+"library.appleMusic.status" = "连接状态";
+"library.appleMusic.status.disconnected" = "未连接";
+"library.appleMusic.status.connected" = "已连接（%@ 区）";
+"library.appleMusic.status.expired" = "登录已过期，请重新连接";
+"library.appleMusic.signIn" = "登录 Apple Music…";
+"library.appleMusic.reSignIn" = "重新登录…";
+"library.appleMusic.disconnect" = "断开连接";
+"library.appleMusic.manualDisclosure" = "手动输入 Token（高级）";
+"library.appleMusic.tokenPlaceholder" = "粘贴 media-user-token";
+"library.appleMusic.connectButton" = "验证并连接";
+"library.appleMusic.connecting" = "正在验证 Apple Music 账号…";
+"library.appleMusic.connectedNotice" = "已连接 Apple Music（%@ 区）并启用该来源。";
+"library.appleMusic.invalidToken" = "凭据无效或已过期，请重新登录或检查 Token。";
+"library.appleMusic.networkFailed" = "连接 Apple Music 失败，请检查网络后重试。";
+"library.appleMusic.webSheetTitle" = "登录 Apple Music";
+"library.appleMusic.webSheetHint" = "请使用您的 Apple Music 订阅账号登录；完成后窗口会自动关闭，凭据仅保存于系统钥匙串。";
+"library.appleMusic.webSheetCancel" = "取消";
 
 /* Lyric Search */
 "search.titlePlaceholder" = "歌名";

@@ -180,100 +180,14 @@ else
     next_build="$((current_build + 1))"
 fi
 
-generate_release_notes() {
-    local range=""
-    if [[ -n "$last_tag" ]]; then
-        range="${last_tag}..HEAD"
-    fi
-
-    local feats=() fixes=() perfs=() refactors=() docs=() others=()
-    local line subject short_hash clean
-
-    while IFS=$'\t' read -r short_hash subject || [[ -n "${short_hash:-}" ]]; do
-        [[ -z "$subject" ]] && continue
-        if [[ "$subject" =~ ^chore\(release\): ]]; then
-            continue
-        fi
-        case "$subject" in
-            feat:*|feat\(*\):*)
-                clean="${subject#*: }"
-                feats+=("- ${clean} (${short_hash})")
-                ;;
-            fix:*|fix\(*\):*)
-                clean="${subject#*: }"
-                fixes+=("- ${clean} (${short_hash})")
-                ;;
-            perf:*|perf\(*\):*)
-                clean="${subject#*: }"
-                perfs+=("- ${clean} (${short_hash})")
-                ;;
-            refactor:*|refactor\(*\):*)
-                clean="${subject#*: }"
-                refactors+=("- ${clean} (${short_hash})")
-                ;;
-            docs:*|docs\(*\):*)
-                clean="${subject#*: }"
-                docs+=("- ${clean} (${short_hash})")
-                ;;
-            *)
-                others+=("- ${subject} (${short_hash})")
-                ;;
-        esac
-    done < <(git log ${range:+"$range"} --no-merges --pretty=tformat:'%h%x09%s')
-
-    local printed=false
-    print_group() {
-        local heading="$1"
-        shift
-        if [[ $# -gt 0 ]]; then
-            if [[ "$printed" == true ]]; then
-                echo ""
-            fi
-            echo "### ${heading}"
-            echo ""
-            printf '%s\n' "$@"
-            printed=true
-        fi
-    }
-
-    print_group "新增" "${feats[@]+"${feats[@]}"}"
-    print_group "修复" "${fixes[@]+"${fixes[@]}"}"
-    print_group "性能" "${perfs[@]+"${perfs[@]}"}"
-    print_group "重构" "${refactors[@]+"${refactors[@]}"}"
-    print_group "文档" "${docs[@]+"${docs[@]}"}"
-    print_group "其他" "${others[@]+"${others[@]}"}"
-
-    if [[ "$printed" == false ]]; then
-        echo "- 维护性发布"
-    fi
-}
-
 release_date="$(date +%Y-%m-%d)"
-notes_body="$(generate_release_notes)"
-
-echo ""
-echo "================ 发版摘要 ================"
-echo "目标版本：${tag}（构建号 ${current_build} -> ${next_build}）"
-echo "发布日期：${release_date}"
-echo "模式：$([[ "$dry_run" == true ]] && echo "演练（--dry-run）" || echo "正式发版")"
-echo ""
-echo "本次更新日志预览："
-echo "${notes_body}"
-echo "=========================================="
-echo ""
-
-if [[ "$dry_run" == false && "$auto_yes" == false ]]; then
-    read -r -p "确认已通过本地检查并继续发版 ${tag}？[y/N] " confirm
-    if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
-        echo "已取消发版。"
-        exit 0
-    fi
-fi
-
+notes_tmp="$(mktemp)"
+source_tmp="$(mktemp)"
 had_changelog=false
 [[ -f CHANGELOG.md ]] && had_changelog=true
 
-restore_on_dry_run() {
+cleanup() {
+    rm -f "$notes_tmp" "$source_tmp"
     if [[ "$dry_run" == true ]]; then
         git checkout -- Resources/Info.plist 2>/dev/null || true
         if [[ "$had_changelog" == true ]]; then
@@ -283,24 +197,76 @@ restore_on_dry_run() {
         fi
     fi
 }
-trap restore_on_dry_run EXIT
+trap cleanup EXIT
+
+python3 scripts/changelog.py draft \
+    --changelog CHANGELOG.md \
+    --from-tag "$last_tag" \
+    --source-file "$source_tmp" > "$notes_tmp"
+
+draft_source="$(cat "$source_tmp")"
+if [[ "$draft_source" == "unreleased" ]]; then
+    source_desc="来自 CHANGELOG.md 的「未发布」区块"
+else
+    source_desc="由 Git 提交自动筛选生成（仅保留面向用户的变更）"
+fi
+
+print_release_summary() {
+    echo ""
+    echo "================ 发版摘要 ================"
+    echo "目标版本：${tag}（构建号 ${current_build} -> ${next_build}）"
+    echo "发布日期：${release_date}"
+    echo "日志来源：${source_desc}"
+    echo "模式：$([[ "$dry_run" == true ]] && echo "演练（--dry-run）" || echo "正式发版")"
+    echo ""
+    echo "本次更新日志预览："
+    cat "$notes_tmp"
+    echo "=========================================="
+    echo ""
+}
+
+print_release_summary
+
+if [[ "$dry_run" == false && "$auto_yes" == false ]]; then
+    while true; do
+        read -r -p "确认已通过本地检查并继续发版 ${tag}？[y/e(编辑日志)/N] " confirm
+        case "$confirm" in
+            [Yy])
+                break
+                ;;
+            [Ee])
+                editor="${VISUAL:-${EDITOR:-vi}}"
+                "$editor" "$notes_tmp"
+                if [[ -z "$(tr -d '[:space:]' < "$notes_tmp")" ]]; then
+                    echo "更新日志不能为空，已取消发版。" >&2
+                    exit 1
+                fi
+                source_desc="发版前手动编辑"
+                print_release_summary
+                ;;
+            *)
+                echo "已取消发版。"
+                exit 0
+                ;;
+        esac
+    done
+fi
 
 plutil -replace CFBundleShortVersionString -string "$next_version" Resources/Info.plist
 plutil -replace CFBundleVersion -string "$next_build" Resources/Info.plist
 
-tmp_changelog="$(mktemp)"
-{
-    echo "# 更新日志"
-    echo ""
-    echo "## [${tag}] - ${release_date}"
-    echo ""
-    echo "${notes_body}"
-    if [[ -f CHANGELOG.md ]]; then
-        echo ""
-        awk 'NR == 1 && /^# / { next } NR == 2 && /^$/ { next } { print }' CHANGELOG.md
-    fi
-} > "$tmp_changelog"
-mv "$tmp_changelog" CHANGELOG.md
+remote_url=""
+if [[ "$has_origin" == true ]]; then
+    remote_url="$(git remote get-url origin)"
+fi
+
+python3 scripts/changelog.py apply \
+    --changelog CHANGELOG.md \
+    --version "$next_version" \
+    --date "$release_date" \
+    --notes-file "$notes_tmp" \
+    --prev-tag "$last_tag" \
+    --repo-url "$remote_url"
 
 echo "-> 校验 Swift 格式、脚本语法与 Info.plist..."
 swift format lint --strict -r Sources Tests Package.swift scripts/verify-update.swift

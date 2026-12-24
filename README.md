@@ -21,7 +21,7 @@
   <img src="docs/images/overlay-horizontal.png" width="540" alt="Lyra horizontal desktop overlay showing word-by-word karaoke sweep and Chinese translation">
 </p>
 <p align="center">
-  <sub>Word-by-word karaoke · True vertical CJK · Adaptive mini lyric card · 8 concurrent sources · Pure Swift 6 & AppKit</sub>
+  <sub>Word-by-word karaoke · True vertical CJK · Adaptive mini lyric card · 9 concurrent sources · Pure Swift 6 & AppKit</sub>
 </p>
 
 ---
@@ -31,7 +31,7 @@
 - **Word-by-Word Karaoke & Smart Second Line** — Smooth progressive highlight with automatic line-sync fallback. Show translations, next-line previews, auto mode, or a single line; pauses hold softly dimmed, and long intros cue with three dots.
 - **Standalone Mini Lyric Card (<kbd>⌘L</kbd>)** — Independent of the desktop overlay. Resizing dynamically shifts between a pure 1:1 album cover (hover for controls & scrubbable progress bar), a wide side-by-side split, and a tall sidebar with click-to-seek bilingual lyrics.
 - **True Vertical CJK Typography** — Upright CJK/Hangul with clockwise-rotated Latin words, built-in Simplified / Traditional conversion (skipping Japanese Kana), click-through locking, and per-display coordinate memory for both orientations.
-- **8 Concurrent Sources & Cross-Source Translation** — Queries AMLL TTML DB, Kugou, NetEase, QQ Music, Kuwo, LRCLIB, VIBE, and PetitLyrics in parallel. Automatically borrows aligned human translations when a word-synced match lacks one (**no machine translation**).
+- **9 Concurrent Sources & Cross-Source Translation** — Queries 8 zero-login sources (AMLL TTML DB, Kugou, NetEase, QQ Music, Kuwo, LRCLIB, VIBE, and PetitLyrics) in parallel out of the box, plus an optional Apple Music official source (off by default) for exclusives and new releases. Automatically borrows aligned human translations when a word-synced match lacks one (**no machine translation**).
 - **Precision Sync & Cross-Player Sharing** — Combine per-track tweaks (`±0.1s`) with per-audio-device latency calibration (`±10ms`). Apple Music and Spotify share cached lyrics and offsets automatically via a local recording index.
 - **Native macOS Craft** — Built with Swift 6, AppKit, SwiftUI, CoreAnimation, and Sparkle 2. Full English & Simplified Chinese UI, 3 backdrops, 6 palettes + custom colors, hover control bar, and full-screen / screenshot auto-hide.
 
@@ -93,8 +93,8 @@ Resize the card freely to fit your workspace; layout switches automatically acro
 
 <p align="center">
   <a href="docs/images/settings-general.png"><img src="docs/images/settings-general.png" width="48%" alt="General preferences with language switcher, Mini Lyric Card toggle, hover actions, display picker, and audio sync"></a>
-  <a href="docs/images/settings-library.png"><img src="docs/images/settings-library.png" width="48%" alt="Library preferences with 8 toggleable and drag-to-reorder online lyric sources"></a>
-  <br><sub><b>Left:</b> General (language, mini card, hover bar, display & audio sync) · <b>Right:</b> Library (8 drag-to-reorder sources)</sub>
+  <a href="docs/images/settings-library.png"><img src="docs/images/settings-library.png" width="48%" alt="Library preferences with 9 toggleable and drag-to-reorder online lyric sources"></a>
+  <br><sub><b>Left:</b> General (language, mini card, hover bar, display & audio sync) · <b>Right:</b> Library (9 drag-to-reorder sources & optional Apple Music connection)</sub>
 </p>
 
 ### How Lyra Compares
@@ -146,7 +146,8 @@ Software updates are powered by Sparkle 2 (daily version checks against GitHub; 
 
 | Situation | Solution |
 | --- | --- |
-| Wrong version, live, or cover matched | Open **Search & Select Lyrics…**, compare bilingual previews & word-sync badges, then click **Use and Lock**. |
+| Wrong version, live, or cover matched | Open **Search & Select Lyrics…** (automatically relaxes version & duration filters when needed), compare bilingual previews & word-sync badges, then click **Use and Lock**. |
+| Apple Music exclusives or brand-new releases | Connect your own Apple Music subscription under **Settings → Library → Apple Music Official Lyrics (Optional)** for official word-synced lyrics & translations. |
 | Use a local lyric file | Choose **Import & Lock Lyrics…** (`LRC`, Enhanced LRC, `YRC`, `KRC`, `TTML`, up to 2 MB). |
 | Single track slightly ahead or behind | Use **Earlier 0.1s** / **Later 0.1s** or **Reset Offset** in the menu. |
 | Bluetooth headphones out of sync | Calibrate per output device under **Settings → General → Audio Sync** (`±10ms` steps; stacks with track offset). |
@@ -157,17 +158,19 @@ Software updates are powered by Sparkle 2 (daily version checks against GitHub; 
 
 ## Sources, Privacy & Local Storage
 
-Lyra **never reads** player accounts or browser sessions and sends **no telemetry**. Lookup priority is: **Locked / Imported** → **Apple Music embedded lyrics** → **Local cache** → **8 concurrent online sources** (skipped once a local match hits).
+Lyra **never reads** local player accounts or your Safari/Chrome sessions and sends **no telemetry**. Lookup priority is: **Locked / Imported** → **Apple Music embedded lyrics** → **Local cache** → **9 concurrent online sources** (8 zero-login sources enabled by default + 1 optional Apple Music source; skipped once a local match hits).
 
+- **Optional Apple Music source**: Disabled by default. Only when you explicitly sign in (via an isolated non-persistent in-app login window that clears web data immediately after sign-in) or paste your `media-user-token`, the token is stored strictly in your macOS Keychain, sent only to `amp-api.music.apple.com`, and removed on Disconnect.
 - **Local files**: Stored in `~/Library/Application Support/Lyra/` (`lyrics/` for caches and locked copies; `recordings.json` for cross-player matching within ±1s duration). Clearing automatic cache preserves locked copies and offsets.
 - **Album artwork**: Fetched only while the Mini Lyric Card is open — local embedded art for Apple Music; on-demand from Spotify's image CDN (`scdn.co`, `spotifycdn.com`) into a bounded in-memory cache (no cookies, no disk cache) when at least one online source is enabled.
 - **Screenshot protection**: Enabled by default; requests capture exclusion from macOS and temporarily hides both windows when the system screenshot tool is detected.
 
 <details>
-<summary>View all 8 online sources, hosts, and query fields</summary>
+<summary>View all 9 online sources, hosts, and query fields</summary>
 
 | Source | Strengths | Hosts | Query Fields |
 | --- | --- | --- | --- |
+| Apple Music *(Optional, off by default)* | Official word-sync · Translations | `music.apple.com`, `amp-api.music.apple.com` | Title, artist, storefront, song ID, user Keychain token |
 | [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) | Curated word-sync · Translations | `fastly.jsdelivr.net`, `cdn.jsdelivr.net`, `raw.githubusercontent.com`, `api.amll.dev` | Spotify ID, or local catalog match + lyric fetch |
 | Kugou | KRC word-sync · Translations | `songsearch.kugou.com`, `krcs.kugou.com`, `lyrics.kugou.com` | Title, artist, duration, track hash, lyric ID |
 | NetEase Cloud Music | YRC word-sync · Translations | `music.163.com` | Title, artist, track ID |

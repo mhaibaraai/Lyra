@@ -233,9 +233,11 @@ enum TrackMatch {
         return out
     }
 
-    static func titleSimilarity(_ trackTitle: String, _ candidateTitle: String, relaxed: Bool = TrackMatch.relaxedSearch)
-        -> Double
-    {
+    static func titleSimilarity(
+        _ trackTitle: String,
+        _ candidateTitle: String,
+        relaxed: Bool = TrackMatch.relaxedSearch
+    ) -> Double {
         let aFull = canonical(trackTitle)
         let bFull = canonical(candidateTitle)
         guard !aFull.isEmpty, !bFull.isEmpty else { return 0 }
