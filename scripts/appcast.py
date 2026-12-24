@@ -3,6 +3,7 @@ import html
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
@@ -11,6 +12,9 @@ NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 ET.register_namespace("sparkle", NS)
 SIGN = ".build/artifacts/sparkle/Sparkle/bin/sign_update"
 FEED_SUFFIX = "latest/download/appcast.xml"
+LINK_DEF_RE = re.compile(r"^\[[^\]]+\]:\s*\S+\s*$")
+INLINE_CODE_RE = re.compile(r"`([^`]+)`")
+BOLD_RE = re.compile(r"\*\*([^*]+)\*\*")
 
 
 def sign(*args):
@@ -27,10 +31,24 @@ def extract_notes(changelog, version):
     if marker not in changelog:
         raise ValueError(f"Missing release notes for v{version}")
     section = changelog.split(marker, 1)[1].split("\n## [", 1)[0]
-    notes = section.partition("\n")[2].strip()
+    lines = section.partition("\n")[2].splitlines()
+    end = len(lines)
+    while end > 0:
+        stripped = lines[end - 1].strip()
+        if not stripped or LINK_DEF_RE.match(stripped):
+            end -= 1
+            continue
+        break
+    notes = "\n".join(lines[:end]).strip()
     if not notes:
         raise ValueError(f"Empty release notes for v{version}")
     return notes
+
+
+def render_inline_html(text):
+    escaped = html.escape(text)
+    escaped = INLINE_CODE_RE.sub(r"<code>\1</code>", escaped)
+    return BOLD_RE.sub(r"<strong>\1</strong>", escaped)
 
 
 def render_notes_html(notes):
@@ -47,17 +65,17 @@ def render_notes_html(notes):
             if in_list:
                 parts.append("</ul>")
                 in_list = False
-            parts.append(f"<h3>{html.escape(line[4:].strip())}</h3>")
+            parts.append(f"<h3>{render_inline_html(line[4:].strip())}</h3>")
         elif line.startswith("- "):
             if not in_list:
                 parts.append("<ul>")
                 in_list = True
-            parts.append(f"<li>{html.escape(line[2:].strip())}</li>")
+            parts.append(f"<li>{render_inline_html(line[2:].strip())}</li>")
         else:
             if in_list:
                 parts.append("</ul>")
                 in_list = False
-            parts.append(f"<p>{html.escape(line)}</p>")
+            parts.append(f"<p>{render_inline_html(line)}</p>")
     if in_list:
         parts.append("</ul>")
     return "\n".join(parts)

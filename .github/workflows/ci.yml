@@ -102,11 +102,7 @@ jobs:
 
           notes_file="$(mktemp)"
           if [[ -f CHANGELOG.md ]]; then
-            awk -v header="## [${TAG}]" '
-              index($0, header) == 1 { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md > "$notes_file"
+            python3 scripts/changelog.py extract "$TAG" --changelog CHANGELOG.md > "$notes_file"
           fi
 
           footer="macOS 14+ · Apple silicon & Intel · Ad hoc signed, not notarized."
