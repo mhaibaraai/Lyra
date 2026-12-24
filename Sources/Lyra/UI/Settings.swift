@@ -325,7 +325,7 @@ struct LibrarySettings: View {
                             .foregroundStyle(.tertiary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(source.displayName)
-                            Text("\(source.capability) · \(source.domain)")
+                            Text(sourceSubtitle(for: source))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -341,6 +341,7 @@ struct LibrarySettings: View {
                         )
                         .labelsHidden()
                         .toggleStyle(.switch)
+                        .disabled(source == .appleMusic && model.appleMusicState == .disconnected)
                         .accessibilityLabel(source.displayName)
                     }
                     .contentShape(Rectangle())
@@ -365,6 +366,58 @@ struct LibrarySettings: View {
                 Text(L10n.string("library.section.sources"))
             } footer: {
                 Text(L10n.string("library.footer.sources"))
+            }
+
+            Section {
+                LabeledContent(L10n.string("library.appleMusic.status"), value: appleMusicStatusText)
+                HStack(spacing: 10) {
+                    Button(
+                        L10n.string(
+                            model.appleMusicState == .disconnected
+                                ? "library.appleMusic.signIn" : "library.appleMusic.reSignIn")
+                    ) {
+                        model.appleMusicNotice = nil
+                        model.showAppleMusicSignIn = true
+                    }
+                    .disabled(model.appleMusicBusy)
+
+                    if model.appleMusicState != .disconnected {
+                        Button(L10n.string("library.appleMusic.disconnect"), role: .destructive) {
+                            disconnectAppleMusic()
+                        }
+                        .disabled(model.appleMusicBusy)
+                    }
+
+                    if model.appleMusicBusy {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                DisclosureGroup(
+                    L10n.string("library.appleMusic.manualDisclosure"), isExpanded: $model.showManualAppleMusicToken
+                ) {
+                    HStack(spacing: 8) {
+                        SecureField(
+                            L10n.string("library.appleMusic.tokenPlaceholder"), text: $model.manualAppleMusicToken
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        Button(L10n.string("library.appleMusic.connectButton")) {
+                            connectAppleMusic(token: model.manualAppleMusicToken)
+                        }
+                        .disabled(
+                            model.appleMusicBusy
+                                || model.manualAppleMusicToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(.top, 4)
+                }
+                if let appleMusicNotice = model.appleMusicNotice {
+                    Text(appleMusicNotice)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text(L10n.string("library.appleMusic.section"))
+            } footer: {
+                Text(L10n.string("library.appleMusic.footer"))
             }
 
             Section {
@@ -394,13 +447,88 @@ struct LibrarySettings: View {
         .formStyle(.grouped)
         .frame(width: 780, height: 540)
         .environment(\.locale, l10n.locale)
-        .task { await update() }
+        .task {
+            await update()
+            model.appleMusicState = await AppleMusicSession.shared.state
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .lyraAppleMusicSessionDidChange)) { _ in
+            Task { model.appleMusicState = await AppleMusicSession.shared.state }
+        }
         .onDisappear { model.operation?.cancel() }
+        .sheet(isPresented: $model.showAppleMusicSignIn) {
+            AppleMusicSignInSheet(
+                onTokenCaptured: { token in
+                    model.showAppleMusicSignIn = false
+                    connectAppleMusic(token: token)
+                },
+                onCancel: { model.showAppleMusicSignIn = false }
+            )
+        }
         .alert(L10n.string("library.alert.clearTitle"), isPresented: $model.confirm) {
             Button(L10n.string("library.alert.cancel"), role: .cancel) {}
             Button(L10n.string("library.alert.clearConfirm"), role: .destructive) { run(clear: true) }
         } message: {
             Text(L10n.string("library.alert.clearMessage"))
+        }
+    }
+
+    private var appleMusicStatusText: String {
+        switch model.appleMusicState {
+        case .disconnected:
+            return L10n.string("library.appleMusic.status.disconnected")
+        case .connected(let sf):
+            return L10n.format("library.appleMusic.status.connected", sf.uppercased())
+        case .expired:
+            return L10n.string("library.appleMusic.status.expired")
+        }
+    }
+
+    private func sourceSubtitle(for source: LibrarySource) -> String {
+        if source == .appleMusic {
+            switch model.appleMusicState {
+            case .connected(let sf):
+                return "\(source.capability) · \(sf.uppercased()) · \(source.domain)"
+            case .expired:
+                return "\(L10n.string("library.appleMusic.status.expired")) · \(source.domain)"
+            case .disconnected:
+                return "\(source.capability) · \(source.domain)"
+            }
+        }
+        return "\(source.capability) · \(source.domain)"
+    }
+
+    private func connectAppleMusic(token: String) {
+        model.appleMusicBusy = true
+        model.appleMusicNotice = L10n.string("library.appleMusic.connecting")
+        Task {
+            defer { model.appleMusicBusy = false }
+            do {
+                let sf = try await AppleMusicSession.shared.connect(userToken: token)
+                model.manualAppleMusicToken = ""
+                model.showManualAppleMusicToken = false
+                model.appleMusicState = .connected(storefront: sf)
+                model.enabled.insert(.appleMusic)
+                model.applySources()
+                model.appleMusicNotice = L10n.format("library.appleMusic.connectedNotice", sf.uppercased())
+            } catch let error as AppleMusicAuthError where error == .invalidToken || error == .unauthorized {
+                model.appleMusicState = await AppleMusicSession.shared.state
+                model.appleMusicNotice = L10n.string("library.appleMusic.invalidToken")
+            } catch {
+                model.appleMusicState = await AppleMusicSession.shared.state
+                model.appleMusicNotice = L10n.string("library.appleMusic.networkFailed")
+            }
+        }
+    }
+
+    private func disconnectAppleMusic() {
+        model.appleMusicBusy = true
+        model.appleMusicNotice = nil
+        Task {
+            defer { model.appleMusicBusy = false }
+            await AppleMusicSession.shared.disconnect()
+            model.appleMusicState = .disconnected
+            model.enabled.remove(.appleMusic)
+            model.applySources()
         }
     }
 

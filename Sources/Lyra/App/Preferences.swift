@@ -54,6 +54,7 @@ struct Preferences: Sendable {
 }
 
 enum LibrarySource: String, CaseIterable, Sendable {
+    case appleMusic = "Apple Music · music.apple.com"
     case amll = "AMLL · raw.githubusercontent.com"
     case kugou = "酷狗音乐 · kugou.com"
     case netease = "网易云音乐 · music.163.com"
@@ -63,8 +64,13 @@ enum LibrarySource: String, CaseIterable, Sendable {
     case vibe = "VIBE · apis.naver.com"
     case petitlyrics = "PetitLyrics · petitlyrics.com"
 
+    var defaultEnabled: Bool {
+        self != .appleMusic
+    }
+
     var displayName: String {
         switch self {
+        case .appleMusic: return L10n.string("source.appleMusic.name")
         case .amll: return L10n.string("source.amll.name")
         case .kugou: return L10n.string("source.kugou.name")
         case .netease: return L10n.string("source.netease.name")
@@ -78,6 +84,7 @@ enum LibrarySource: String, CaseIterable, Sendable {
 
     var capability: String {
         switch self {
+        case .appleMusic: return L10n.string("source.appleMusic.capability")
         case .amll: return L10n.string("source.amll.capability")
         case .kugou: return L10n.string("source.kugou.capability")
         case .netease: return L10n.string("source.netease.capability")
@@ -91,6 +98,7 @@ enum LibrarySource: String, CaseIterable, Sendable {
 
     var domain: String {
         switch self {
+        case .appleMusic: return "music.apple.com"
         case .amll: return "jsdelivr.net"
         case .kugou: return "kugou.com"
         case .netease: return "music.163.com"
@@ -103,12 +111,13 @@ enum LibrarySource: String, CaseIterable, Sendable {
     }
 
     var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? defaultEnabled }
         nonmutating set { UserDefaults.standard.set(newValue, forKey: rawValue) }
     }
 
     var provider: LyricsProvider {
         switch self {
+        case .appleMusic: return AppleMusic.shared
         case .amll: return AMLL.shared
         case .kugou: return Kugou()
         case .netease: return NetEase()
@@ -131,15 +140,19 @@ extension LibrarySource {
         if list.isEmpty || list == legacyDefaultOrder {
             return recommendedOrder
         }
-        return list + allCases.filter { !list.contains($0) }
+        var merged = list
+        if !merged.contains(.appleMusic) {
+            merged.insert(.appleMusic, at: 0)
+        }
+        return merged + allCases.filter { !merged.contains($0) }
     }
 
     static var isDefaultConfiguration: Bool {
-        ordered == recommendedOrder && allCases.allSatisfy(\.enabled)
+        ordered == recommendedOrder && allCases.allSatisfy { $0.enabled == $0.defaultEnabled }
     }
 
     static func resetDefaults() {
-        for source in allCases { source.enabled = true }
+        for source in allCases { source.enabled = source.defaultEnabled }
         UserDefaults.standard.removeObject(forKey: "sourceOrder")
     }
 }

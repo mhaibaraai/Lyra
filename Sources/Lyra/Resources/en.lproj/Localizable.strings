@@ -218,6 +218,7 @@
 "library.trackCount.other" = "%d tracks";
 
 /* Lyrics Sources */
+"source.appleMusic.name" = "Apple Music";
 "source.amll.name" = "AMLL Community";
 "source.kugou.name" = "Kugou";
 "source.netease.name" = "NetEase Cloud Music";
@@ -228,6 +229,7 @@
 "source.vibe.name" = "VIBE";
 "source.petitlyrics.name" = "PetitLyrics";
 "source.local.name" = "Local";
+"source.appleMusic.capability" = "Official word-sync · Translation (subscription)";
 "source.amll.capability" = "Curated word-sync · Translation";
 "source.kugou.capability" = "KRC word-sync · Translation";
 "source.netease.capability" = "YRC word-sync · Translation";
@@ -237,6 +239,27 @@
 "source.vibe.capability" = "Korean synced lyrics";
 "source.petitlyrics.capability" = "Japanese word-sync & synced";
 "source.withTranslation" = "%@ · +%@ trans.";
+
+/* Apple Music Optional Source */
+"library.appleMusic.section" = "Apple Music Official Lyrics (Optional)";
+"library.appleMusic.footer" = "Connect your own Apple Music subscription to fetch official word-synced lyrics and translations for exclusives and new releases. Credentials are stored only in your macOS Keychain.";
+"library.appleMusic.status" = "Status";
+"library.appleMusic.status.disconnected" = "Not Connected";
+"library.appleMusic.status.connected" = "Connected (%@)";
+"library.appleMusic.status.expired" = "Session expired — sign in again";
+"library.appleMusic.signIn" = "Sign in to Apple Music…";
+"library.appleMusic.reSignIn" = "Sign in Again…";
+"library.appleMusic.disconnect" = "Disconnect";
+"library.appleMusic.manualDisclosure" = "Enter Token Manually (Advanced)";
+"library.appleMusic.tokenPlaceholder" = "Paste media-user-token";
+"library.appleMusic.connectButton" = "Verify & Connect";
+"library.appleMusic.connecting" = "Verifying Apple Music session…";
+"library.appleMusic.connectedNotice" = "Connected to Apple Music (%@) and enabled the source.";
+"library.appleMusic.invalidToken" = "Token is invalid or expired. Please sign in again or check your token.";
+"library.appleMusic.networkFailed" = "Failed to reach Apple Music. Check your network and try again.";
+"library.appleMusic.webSheetTitle" = "Sign in to Apple Music";
+"library.appleMusic.webSheetHint" = "Sign in with your Apple Music subscription account. This window closes automatically once connected; credentials are stored only in Keychain.";
+"library.appleMusic.webSheetCancel" = "Cancel";
 
 /* Lyric Search */
 "search.titlePlaceholder" = "Title";

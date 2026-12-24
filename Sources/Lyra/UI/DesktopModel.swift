@@ -16,12 +16,22 @@ final class DesktopModel: ObservableObject {
     @Published var confirm = false
     @Published var lightPreview = false
     @Published var showCustomColors = false
+    @Published var appleMusicState: AppleMusicSessionState = .disconnected
+    @Published var showAppleMusicSignIn = false
+    @Published var showManualAppleMusicToken = false
+    @Published var manualAppleMusicToken = ""
+    @Published var appleMusicBusy = false
+    @Published var appleMusicNotice: String?
     var operation: Task<Void, Never>?
     var changed: ((DesktopStyle) -> Void)?
     var sourcesChanged: (() -> Void)?
 
+    static var defaultEnabledSources: Set<LibrarySource> {
+        Set(LibrarySource.allCases.filter(\.defaultEnabled))
+    }
+
     var isDefaultSources: Bool {
-        order == LibrarySource.recommendedOrder && enabled == Set(LibrarySource.allCases)
+        order == LibrarySource.recommendedOrder && enabled == Self.defaultEnabledSources
     }
 
     func applySources() {
@@ -33,7 +43,7 @@ final class DesktopModel: ObservableObject {
     func resetSources() {
         LibrarySource.resetDefaults()
         order = LibrarySource.recommendedOrder
-        enabled = Set(LibrarySource.allCases)
+        enabled = Self.defaultEnabledSources
         sourcesChanged?()
     }
 }
