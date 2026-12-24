@@ -182,7 +182,7 @@ struct Kugou: LyricsProvider {
             "man": "yes",
             "client": "pc",
             "keyword": "\(variant.artist) - \(variant.title)",
-            "duration": String(Int((track.duration * 1000).rounded())),
+            "duration": TrackMatch.relaxedSearch ? "0" : String(Int((track.duration * 1000).rounded())),
             "hash": "",
         ]
         let searchData = try await readWithFallback(path: "/search", params: params)

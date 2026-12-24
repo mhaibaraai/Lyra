@@ -109,7 +109,7 @@ struct PetitLyrics: LyricsProvider {
             "key_title": title,
             "key_artist": artist,
             "key_album": "",
-            "key_duration": duration > 0 ? String(Int((duration * 1000).rounded())) : "",
+            "key_duration": (!TrackMatch.relaxedSearch && duration > 0) ? String(Int((duration * 1000).rounded())) : "",
             "lyricsType": "3",
             "maxCount": "15",
         ]

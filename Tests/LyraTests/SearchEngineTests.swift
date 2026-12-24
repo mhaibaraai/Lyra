@@ -379,3 +379,230 @@ private actor CountingFailProvider: LyricsProvider {
     let lockedStillThere = try await store.lyrics(for: t1, forceRefresh: false, pinned: true)
     #expect(lockedStillThere?.source == "本地")
 }
+
+private actor ModeRecordingProvider: LyricsProvider {
+    nonisolated let name: String
+    private let strictLines: [Line]?
+    private let relaxedLines: [Line]?
+    private let failAlways: Bool
+    private(set) var recordedModes: [Bool] = []
+
+    init(name: String, strictLines: [Line]? = nil, relaxedLines: [Line]? = nil, failAlways: Bool = false) {
+        self.name = name
+        self.strictLines = strictLines
+        self.relaxedLines = relaxedLines
+        self.failAlways = failAlways
+    }
+
+    func search(_ track: TrackInfo, limit: Int) async throws -> [LyricCandidate] {
+        let isRelaxed = TrackMatch.relaxedSearch
+        recordedModes.append(isRelaxed)
+        if failAlways { throw URLError(.notConnectedToInternet) }
+        let lines = isRelaxed ? relaxedLines : strictLines
+        guard let lines else { return [] }
+        return [
+            LyricCandidate(
+                lyrics: Lyrics(lines: lines, source: name, fetchedAt: Date()),
+                matchedTitle: "Disease",
+                matchedArtist: "Lady Gaga",
+                matchedAlbum: "MAYHEM",
+                reportedDuration: 230
+            )
+        ]
+    }
+}
+
+@Test func baseTitleAndRelaxedMatchingAllowExclusiveLiveAlternatives() {
+    #expect(TrackMatch.baseTitle("Disease (Apple Music Live)") == "Disease")
+    #expect(TrackMatch.baseTitle("Disease (The Antidote Live)") == "Disease")
+    #expect(TrackMatch.baseTitle("Disease - Live at Coachella") == "Disease")
+    #expect(TrackMatch.baseTitle("(What's the Story) Morning Glory?") == "(What's the Story) Morning Glory?")
+
+    let liveTrack = TrackInfo(
+        title: "Disease (Apple Music Live)",
+        artist: "Lady Gaga",
+        album: "Apple Music Live: MAYHEM Requiem",
+        duration: 231
+    )
+
+    // Strict matching must keep rejecting studio and distinct live editions.
+    #expect(
+        TrackMatch.metadataScore(
+            track: liveTrack,
+            candidateTitle: "Disease",
+            candidateArtists: ["Lady Gaga"],
+            candidateAlbum: "MAYHEM",
+            candidateDuration: 230
+        ) == nil
+    )
+    #expect(
+        TrackMatch.metadataScore(
+            track: liveTrack,
+            candidateTitle: "Disease (The Antidote Live)",
+            candidateArtists: ["Lady Gaga"],
+            candidateAlbum: "Disease (The Antidote Live)",
+            candidateDuration: 274
+        ) == nil
+    )
+
+    // Relaxed matching generates a base-title query and admits both alternatives while ranking closer duration higher.
+    let relaxedVariants = TrackMatch.queryVariants(for: liveTrack, chineseCatalog: false, relaxed: true)
+    #expect(relaxedVariants.contains { $0.title == "Disease" && $0.artist == "Lady Gaga" })
+
+    let studioScore = TrackMatch.metadataScore(
+        track: liveTrack,
+        candidateTitle: "Disease",
+        candidateArtists: ["Lady Gaga"],
+        candidateAlbum: "MAYHEM",
+        candidateDuration: 230,
+        relaxed: true
+    )
+    let altLiveScore = TrackMatch.metadataScore(
+        track: liveTrack,
+        candidateTitle: "Disease (The Antidote Live)",
+        candidateArtists: ["Lady Gaga"],
+        candidateAlbum: "Disease (The Antidote Live)",
+        candidateDuration: 274,
+        relaxed: true
+    )
+    #expect(studioScore != nil)
+    #expect(altLiveScore != nil)
+    #expect(studioScore! > altLiveScore!)
+
+    // Unrelated songs and wrong artists remain rejected even in relaxed mode.
+    #expect(
+        TrackMatch.metadataScore(
+            track: liveTrack,
+            candidateTitle: "Poker Face",
+            candidateArtists: ["Lady Gaga"],
+            candidateAlbum: "The Fame",
+            candidateDuration: 237,
+            relaxed: true
+        ) == nil
+    )
+    #expect(
+        TrackMatch.metadataScore(
+            track: liveTrack,
+            candidateTitle: "DISEASE",
+            candidateArtists: ["鹤The Crane"],
+            candidateAlbum: "DISEASE",
+            candidateDuration: 262,
+            relaxed: true
+        ) == nil
+    )
+}
+
+@Test func storeSearchFallsBackToRelaxedOnlyWhenStrictSucceedsEmpty() async throws {
+    let sampleLines = LRCParser.parse("[00:10]Line 1\n[00:20]Line 2\n[00:30]Line 3\n[00:40]Line 4", duration: 230)
+    let track = TrackInfo(
+        title: "Disease (Apple Music Live)",
+        artist: "Lady Gaga",
+        album: "Apple Music Live: MAYHEM Requiem",
+        duration: 231
+    )
+
+    // 1. Strict returns empty -> automatically retries in relaxed mode and returns candidate.
+    let fallbackProvider = ModeRecordingProvider(name: "Fallback", strictLines: nil, relaxedLines: sampleLines)
+    let dir1 = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir1) }
+    let store1 = LyricsStore(providers: [fallbackProvider], directory: dir1)
+    let found = try await store1.search(track)
+    #expect(found.count == 1)
+    #expect(await fallbackProvider.recordedModes == [false, true])
+
+    // 2. Strict succeeds with results -> does not trigger relaxed fallback.
+    let strictProvider = ModeRecordingProvider(name: "StrictHit", strictLines: sampleLines, relaxedLines: sampleLines)
+    let dir2 = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir2) }
+    let store2 = LyricsStore(providers: [strictProvider], directory: dir2)
+    let strictFound = try await store2.search(track)
+    #expect(strictFound.count == 1)
+    #expect(await strictProvider.recordedModes == [false])
+
+    // 3. All providers fail with network error -> throws without retrying relaxed mode.
+    let failingProvider = ModeRecordingProvider(name: "Offline", failAlways: true)
+    let dir3 = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir3) }
+    let store3 = LyricsStore(providers: [failingProvider], directory: dir3)
+    await #expect(throws: Error.self) { try await store3.search(track) }
+    #expect(await failingProvider.recordedModes == [false])
+}
+
+@Test @MainActor func lyricSearchHelpersClearAlbumOnEditAndFormatVersionDetail() {
+    let track = TrackInfo(
+        title: "Disease (Apple Music Live)",
+        artist: "Lady Gaga",
+        album: "Apple Music Live: MAYHEM Requiem",
+        duration: 231,
+        spotifyID: "1234567890123456789012"
+    )
+
+    let unchanged = LyricSearch.queryTrack(from: track, title: track.title, artist: track.artist)
+    #expect(!unchanged.edited)
+    #expect(unchanged.song.album == track.album)
+    #expect(unchanged.song.spotifyID == track.spotifyID)
+
+    let edited = LyricSearch.queryTrack(from: track, title: "  Disease  ", artist: "Lady Gaga")
+    #expect(edited.edited)
+    #expect(edited.song.title == "Disease")
+    #expect(edited.song.album.isEmpty)
+    #expect(edited.song.spotifyID == nil)
+    #expect(edited.song.duration == 231)
+
+    let lines = LRCParser.parse("[00:10]Line 1", duration: 230)
+    let studio = Lyrics(
+        lines: lines, source: "LRCLIB", fetchedAt: Date(), matchedTitle: "Disease", matchedAlbum: "MAYHEM")
+    #expect(LyricSearch.versionDetail(for: studio, trackTitle: track.title) == "Disease · MAYHEM")
+
+    let sameAlbumTitle = Lyrics(
+        lines: lines, source: "QQ 音乐", fetchedAt: Date(), matchedTitle: "Disease (The Antidote Live)",
+        matchedAlbum: "Disease (The Antidote Live)")
+    #expect(
+        LyricSearch.versionDetail(for: sameAlbumTitle, trackTitle: track.title) == "Disease (The Antidote Live)")
+
+    let sameTitle = Lyrics(
+        lines: lines, source: "AMLL", fetchedAt: Date(), matchedTitle: "Disease (Apple Music Live)",
+        matchedAlbum: "Apple Music Live: MAYHEM Requiem")
+    #expect(LyricSearch.versionDetail(for: sameTitle, trackTitle: track.title) == "Apple Music Live: MAYHEM Requiem")
+}
+
+@Test func amllRelaxedSearchMatchesBaseTitleAndIgnoresDurationCap() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let indexURL = dir.appendingPathComponent("amll-raw-index.jsonl")
+    let indexLine =
+        #"{"rawLyricFile":"disease-studio.ttml","metadata":[["musicName",["Disease"]],["artists",["Lady Gaga"]],["album",["MAYHEM"]]]}"#
+    try Data((indexLine + "\n").utf8).write(to: indexURL)
+
+    let ttml = """
+        <tt><body>
+        <p begin="10s" end="14s">There are no more tears to cry</p>
+        <p begin="20s" end="24s">I heard you beggin' for life</p>
+        <p begin="30s" end="34s">Runnin' out of medicine</p>
+        <p begin="260s" end="265s">Outro past live track duration</p>
+        </body></tt>
+        """
+    let provider = AMLL(indexFile: indexURL) { url in
+        if url.path.contains("/raw-lyrics/disease-studio.ttml") {
+            return Data(ttml.utf8)
+        }
+        return nil
+    }
+    let liveTrack = TrackInfo(
+        title: "Disease (Apple Music Live)",
+        artist: "Lady Gaga",
+        album: "Apple Music Live: MAYHEM Requiem",
+        duration: 231
+    )
+
+    let strictResults = try await provider.search(liveTrack, limit: 2)
+    #expect(strictResults.isEmpty)
+
+    let relaxedResults = try await TrackMatch.$relaxedSearch.withValue(true) {
+        try await provider.search(liveTrack, limit: 2)
+    }
+    #expect(relaxedResults.count == 1)
+    #expect(relaxedResults.first?.matchedTitle == "Disease")
+    #expect(relaxedResults.first?.matchedAlbum == "MAYHEM")
+}

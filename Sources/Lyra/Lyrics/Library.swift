@@ -81,8 +81,16 @@ extension LyricsStore {
 
     /// Concurrently queries all enabled providers, ranks candidates, and surfaces an
     /// enhanced borrowed-translation pick first whenever applicable.
-    func search(_ track: TrackInfo) async throws -> [Lyrics] {
-        let outcome = try await sources.collectRanked(for: track, perProviderLimit: 3)
+    /// When strict matching succeeds with zero results, falls back to relaxed matching
+    /// so exclusive live/edition tracks can still return selectable alternatives.
+    func search(_ track: TrackInfo, relaxed: Bool = false) async throws -> [Lyrics] {
+        var outcome = try await sources.collectRanked(for: track, perProviderLimit: 3, relaxed: relaxed)
+        if !relaxed, outcome.ranked.isEmpty, outcome.anySucceeded {
+            let fallback = try await sources.collectRanked(for: track, perProviderLimit: 3, relaxed: true)
+            if !fallback.ranked.isEmpty {
+                outcome = fallback
+            }
+        }
         if outcome.ranked.isEmpty, let failure = outcome.lastError {
             throw failure
         }

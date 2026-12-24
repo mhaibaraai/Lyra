@@ -52,7 +52,7 @@ struct LyricSearch: View {
                         Text(badgeSummary(for: item))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        if let detail = versionDetail(for: item) {
+                        if let detail = Self.versionDetail(for: item, trackTitle: track.title) {
                             Text(detail)
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
@@ -131,28 +131,41 @@ struct LyricSearch: View {
         return item.hasTranslation ? L10n.format("search.badge.withTranslation", sync) : sync
     }
 
-    private func versionDetail(for item: Lyrics) -> String? {
-        let album = item.matchedAlbum?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    static func queryTrack(from track: TrackInfo, title: String, artist: String) -> (song: TrackInfo, edited: Bool) {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let edited = cleanTitle != track.title || cleanArtist != track.artist
+        var song = track
+        if edited {
+            song.spotifyID = nil
+            song.album = ""
+        }
+        song.title = cleanTitle
+        song.artist = cleanArtist
+        return (song, edited)
+    }
+
+    static func versionDetail(for item: Lyrics, trackTitle: String) -> String? {
         let title = item.matchedTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let album = item.matchedAlbum?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let titleDiffers = !title.isEmpty && TrackMatch.canonical(title) != TrackMatch.canonical(trackTitle)
+        if titleDiffers && !album.isEmpty && TrackMatch.canonical(album) != TrackMatch.canonical(title) {
+            return "\(title) · \(album)"
+        }
+        if titleDiffers { return title }
         if !album.isEmpty { return album }
-        if !title.isEmpty, TrackMatch.canonical(title) != TrackMatch.canonical(track.title) { return title }
         return nil
     }
 
     private func search() {
-        let title = model.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let artist = model.artist.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !model.busy, !title.isEmpty else { return }
-        var song = track
-        if title != track.title || artist != track.artist { song.spotifyID = nil }
-        song.title = title
-        song.artist = artist
+        let (song, edited) = Self.queryTrack(from: track, title: model.title, artist: model.artist)
+        guard !model.busy, !song.title.isEmpty else { return }
         model.query?.cancel()
         model.selection = nil
         model.results = []
         model.busy = true
         model.status = .key("search.status.searching")
-        model.query = engine.search(song) { result in
+        model.query = engine.search(song, relaxed: edited) { result in
             model.busy = false
             switch result {
             case .success(let matches):

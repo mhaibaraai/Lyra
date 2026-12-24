@@ -19,6 +19,9 @@ extension TrackInfo {
 }
 
 enum TrackMatch {
+    /// Task-local flag enabled only during manual lyric search so automatic playback matching stays strict.
+    @TaskLocal static var relaxedSearch = false
+
     /// Hard duration cutoff (seconds) for candidate filtering; wider than the old 4s cliff
     /// to tolerate intro/outro differences while rejecting distinct live/extended cuts.
     static let maxDurationDifference: Double = 10.0
@@ -36,6 +39,10 @@ enum TrackMatch {
     )
     private static let trailingParentheticalRegex = try! NSRegularExpression(
         pattern: #"\s*[(（\[【]([^()（）\[\]【】]+)[)）\]】]\s*$"#
+    )
+    private static let trailingVersionDashRegex = try! NSRegularExpression(
+        pattern:
+            #"(?i)\s+[-–—]\s*(?:apple\s+music\s+live|live\b.*|concert\b.*|acoustic\b.*|unplugged\b.*|remix\b.*|.*?\b(?:version|ver\.?|mix|edit)\b.*|现场.*|演唱会.*|不插电.*|伴奏.*|纯音乐.*)$"#
     )
     private static let artistSplitRegex = try! NSRegularExpression(
         pattern: #"(?i)\s*(?:,|、|&|＆|/|;|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b|×|\s+x\s+)\s*"#
@@ -110,6 +117,26 @@ enum TrackMatch {
             if prefix.isEmpty { break }
             s = prefix
         }
+        return collapseSpaces(s)
+    }
+
+    /// Strips trailing parentheticals (including version markers) and dashed version tails
+    /// so manual fallback search can locate studio or alternate live editions.
+    static func baseTitle(_ title: String) -> String {
+        var s = stripDecorations(title)
+        for _ in 0..<2 {
+            let ns = s as NSString
+            guard
+                let match = trailingParentheticalRegex.firstMatch(in: s, range: NSRange(location: 0, length: ns.length))
+            else { break }
+            let prefix = ns.substring(to: match.range.location).trimmingCharacters(in: .whitespacesAndNewlines)
+            if prefix.isEmpty { break }
+            s = prefix
+        }
+        let range = NSRange(s.startIndex..., in: s)
+        let stripped = trailingVersionDashRegex.stringByReplacingMatches(in: s, range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !stripped.isEmpty { s = stripped }
         return collapseSpaces(s)
     }
 
@@ -206,7 +233,9 @@ enum TrackMatch {
         return out
     }
 
-    static func titleSimilarity(_ trackTitle: String, _ candidateTitle: String) -> Double {
+    static func titleSimilarity(_ trackTitle: String, _ candidateTitle: String, relaxed: Bool = TrackMatch.relaxedSearch)
+        -> Double
+    {
         let aFull = canonical(trackTitle)
         let bFull = canonical(candidateTitle)
         guard !aFull.isEmpty, !bFull.isEmpty else { return 0 }
@@ -220,15 +249,28 @@ enum TrackMatch {
         let bCore = canonical(coreTitle(candidateTitle))
         if !aCore.isEmpty, aCore == bCore { return 0.92 }
 
+        let aFallback: String
+        let bFallback: String
+        if relaxed {
+            let aBase = canonical(baseTitle(trackTitle))
+            let bBase = canonical(baseTitle(candidateTitle))
+            if !aBase.isEmpty, aBase == bBase { return 0.88 }
+            aFallback = (!aBase.isEmpty && !bBase.isEmpty) ? aBase : aCore
+            bFallback = (!aBase.isEmpty && !bBase.isEmpty) ? bBase : bCore
+        } else {
+            aFallback = aCore
+            bFallback = bCore
+        }
+
         // Handle bilingual titles joined by space/slash or one side having subtitle.
-        if !aCore.isEmpty, !bCore.isEmpty {
-            let shorter = aCore.count <= bCore.count ? aCore : bCore
-            let longer = aCore.count <= bCore.count ? bCore : aCore
+        if !aFallback.isEmpty, !bFallback.isEmpty {
+            let shorter = aFallback.count <= bFallback.count ? aFallback : bFallback
+            let longer = aFallback.count <= bFallback.count ? bFallback : aFallback
             let minLen = containsHan(shorter) || containsHangul(shorter) || containsKana(shorter) ? 2 : 3
             if shorter.count >= minLen, longer.contains(shorter), Double(shorter.count) / Double(longer.count) >= 0.42 {
                 return 0.85
             }
-            return levenshteinSimilarity(aCore, bCore)
+            return levenshteinSimilarity(aFallback, bFallback)
         }
         return levenshteinSimilarity(aFull, bFull)
     }
@@ -282,7 +324,9 @@ enum TrackMatch {
 
     /// Generates deduplicated query variants: cleaned primary query first, then stripped-bracket /
     /// first-artist rescue query, plus original-script fallback when Trad->Simp modified the query.
-    static func queryVariants(for track: TrackInfo, chineseCatalog: Bool) -> [(title: String, artist: String)] {
+    static func queryVariants(
+        for track: TrackInfo, chineseCatalog: Bool, relaxed: Bool = TrackMatch.relaxedSearch
+    ) -> [(title: String, artist: String)] {
         let rawTitle = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let rawArtist = track.artist.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawTitle.isEmpty else { return [] }
@@ -308,12 +352,17 @@ enum TrackMatch {
 
         add(cleanedTitle, primaryArtist)
         add(core, firstArtist)
+        if relaxed {
+            let base = adapt(baseTitle(rawTitle))
+            add(base, primaryArtist)
+            add(base, firstArtist)
+        }
         if chineseCatalog {
             add(rawTitle, rawArtist)
         } else {
             add(core, primaryArtist)
         }
-        return Array(variants.prefix(3))
+        return Array(variants.prefix(relaxed ? 4 : 3))
     }
 
     /// Scores candidate metadata before downloading full lyrics. Returns `nil` when rejected by hard gates.
@@ -322,41 +371,47 @@ enum TrackMatch {
         candidateTitle: String,
         candidateArtists: [String],
         candidateAlbum: String,
-        candidateDuration seconds: Double
+        candidateDuration seconds: Double,
+        relaxed: Bool = TrackMatch.relaxedSearch
     ) -> Double? {
         guard !candidateTitle.isEmpty, (0...TimedText.maxSeconds).contains(seconds) else { return nil }
-        let tSim = titleSimilarity(track.title, candidateTitle)
+        let tSim = titleSimilarity(track.title, candidateTitle, relaxed: relaxed)
         let aSim: Double
         if track.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            guard tSim >= 0.92 else { return nil }
+            guard tSim >= (relaxed ? 0.85 : 0.92) else { return nil }
             aSim = 0
         } else {
             guard tSim >= 0.72 else { return nil }
             aSim = artistSimilarity(track.artist, candidateArtists)
-            guard aSim >= 0.75 else { return nil }
+            guard aSim >= (relaxed ? 0.65 : 0.75) else { return nil }
         }
 
-        guard
-            !versionMismatch(
-                trackTitle: track.title,
-                trackAlbum: track.album,
-                candidateTitle: candidateTitle,
-                candidateAlbum: candidateAlbum
-            )
-        else { return nil }
+        let mismatched = versionMismatch(
+            trackTitle: track.title,
+            trackAlbum: track.album,
+            candidateTitle: candidateTitle,
+            candidateAlbum: candidateAlbum
+        )
+        if !relaxed && mismatched { return nil }
 
-        let diff: Double
+        let durationPenalty: Double
         if track.duration > 0, seconds.isFinite, seconds > 0 {
-            diff = abs(track.duration - seconds)
-            guard diff <= maxDurationDifference else { return nil }
+            let diff = abs(track.duration - seconds)
+            if relaxed {
+                durationPenalty = min(diff * 2, 40.0)
+            } else {
+                guard diff <= maxDurationDifference else { return nil }
+                durationPenalty = diff * 4
+            }
         } else if seconds.isFinite, seconds >= 0 {
-            diff = 0
+            durationPenalty = 0
         } else {
             return nil
         }
 
+        let versionPenalty = (relaxed && mismatched) ? 35.0 : 0.0
         let albumSim = albumSimilarity(track.album, candidateAlbum)
-        return tSim * 100 + aSim * 60 + albumSim * 45 - diff * 4
+        return tSim * 100 + aSim * 60 + albumSim * 45 - durationPenalty - versionPenalty
     }
 
     static func levenshteinSimilarity(_ a: String, _ b: String) -> Double {
