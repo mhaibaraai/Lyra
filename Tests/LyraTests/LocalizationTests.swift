@@ -172,6 +172,9 @@ private func normalizedSpecifiers(in text: String) -> [Int: String] {
 
     let resolved = L10n.resolveBundle(for: "zh-Hans", in: [hostBundle, moduleBundle])
     #expect(resolved.localizedString(forKey: "status.waiting", value: nil, table: "Localizable") == "等待播放")
+
+    // Unknown language codes must fall back cleanly without crashing.
+    #expect(L10n.string("status.waiting", languageCode: "xx-Unknown") == "status.waiting")
 }
 
 @Test func existingMessagesFollowLanguageChanges() {

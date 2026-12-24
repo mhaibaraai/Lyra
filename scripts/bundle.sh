@@ -39,6 +39,10 @@ for component in Sparkle Autoupdate Updater.app XPCServices/Downloader.xpc XPCSe
 done
 otool -l "$app/Contents/MacOS/Lyra" | grep -F "@executable_path/../Frameworks" >/dev/null
 otool -L "$app/Contents/MacOS/Lyra" | grep -F "@rpath/Sparkle.framework/" >/dev/null
+if strings "$app/Contents/MacOS/Lyra" | grep -E "unable to find bundle named Lyra_Lyra|could not load resource bundle:" >/dev/null; then
+    echo "检测到生产二进制引用了 SwiftPM Bundle.module，打包后的 .app 不含 Lyra_Lyra.bundle 会在启动时崩溃。请改用 Bundle.main 优先的安全资源查找。" >&2
+    exit 1
+fi
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ "$config" == release ]]; then

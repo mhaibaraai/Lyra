@@ -70,27 +70,75 @@ private final class LocalizationStorage: @unchecked Sendable {
     }
 
     /// Prefers `Bundle.main` (standard `Lyra.app/Contents/Resources/{code}.lproj`) before
-    /// falling back to SwiftPM's `Bundle.module` (used by `swift test` and `swift run`).
+    /// falling back to SwiftPM's `Lyra_Lyra.bundle` (used by `swift test` and `swift run`).
+    /// Never accesses `Bundle.module` directly because SwiftPM's generated accessor calls
+    /// `fatalError` in packaged `.app` builds that do not ship `Lyra_Lyra.bundle`.
     /// Native SwiftPM lowercases `.lproj` directories (e.g. `zh-hans.lproj`), while
     /// `Bundle.path(forResource:ofType:)` matches directory names case-sensitively.
-    static func loadBundle(for code: String, in candidates: [Bundle] = [.main, .module]) -> Bundle {
+    static func loadBundle(for code: String, in candidates: [Bundle]? = nil) -> Bundle {
+        if let candidates {
+            return resolveBundle(for: code, in: candidates)
+        }
+        if let main = findLprojBundle(for: code, in: .main) {
+            return main
+        }
+        if let resourceBundle = swiftPMResourceBundle(),
+            let spm = findLprojBundle(for: code, in: resourceBundle)
+        {
+            return spm
+        }
+        return .main
+    }
+
+    private static func resolveBundle(for code: String, in candidates: [Bundle]) -> Bundle {
         for candidate in candidates {
-            var names = [code]
-            let lower = code.lowercased()
-            if lower != code { names.append(lower) }
-            for loc in candidate.localizations where loc.caseInsensitiveCompare(code) == .orderedSame {
-                if !names.contains(loc) { names.append(loc) }
-            }
-            for name in names {
-                if let path = candidate.path(forResource: name, ofType: "lproj"),
-                    let bundle = Bundle(path: path),
-                    bundle.url(forResource: "Localizable", withExtension: "strings") != nil
-                {
-                    return bundle
-                }
+            if let bundle = findLprojBundle(for: code, in: candidate) {
+                return bundle
             }
         }
         return .main
+    }
+
+    private static func findLprojBundle(for code: String, in candidate: Bundle) -> Bundle? {
+        var names = [code]
+        let lower = code.lowercased()
+        if lower != code { names.append(lower) }
+        for loc in candidate.localizations where loc.caseInsensitiveCompare(code) == .orderedSame {
+            if !names.contains(loc) { names.append(loc) }
+        }
+        for name in names {
+            if let path = candidate.path(forResource: name, ofType: "lproj"),
+                let bundle = Bundle(path: path),
+                bundle.url(forResource: "Localizable", withExtension: "strings") != nil
+            {
+                return bundle
+            }
+        }
+        return nil
+    }
+
+    private static func swiftPMResourceBundle() -> Bundle? {
+        let bundleName = "Lyra_Lyra.bundle"
+        var roots: [URL] = []
+        let env = ProcessInfo.processInfo.environment
+        if let override = env["PACKAGE_RESOURCE_BUNDLE_PATH"] ?? env["PACKAGE_RESOURCE_BUNDLE_URL"] {
+            roots.append(URL(fileURLWithPath: override))
+        }
+        let classBundle = Bundle(for: LocalizationStorage.self)
+        let optionalRoots: [URL?] = [
+            Bundle.main.resourceURL,
+            classBundle.resourceURL,
+            classBundle.bundleURL.deletingLastPathComponent(),
+            Bundle.main.bundleURL,
+            Bundle.main.executableURL?.deletingLastPathComponent(),
+        ]
+        roots.append(contentsOf: optionalRoots.compactMap { $0 })
+        for root in roots {
+            if let bundle = Bundle(url: root.appendingPathComponent(bundleName)) {
+                return bundle
+            }
+        }
+        return nil
     }
 }
 
