@@ -1,27 +1,24 @@
 import AppKit
+import Testing
 
-@main
+@testable import Lyra
+
+private let livePlayerID = ProcessInfo.processInfo.environment["LYRA_LIVE_PLAYER"]
+
+@Test(.enabled(if: livePlayerID != nil))
+@MainActor func verifyLivePlayback() async throws {
+    let player = try #require(livePlayerID.flatMap(Player.init(rawValue:)))
+    _ = NSApplication.shared
+    try await LiveSync.verify(player)
+}
+
 @MainActor
-enum LiveSync {
-    static func main() {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        Task {
-            guard let player = Player(rawValue: CommandLine.arguments.last ?? "") else { exit(2) }
-            do {
-                try await verify(player)
-                exit(0)
-            } catch {
-                print("检查失败", error.localizedDescription)
-                exit(1)
-            }
-        }
-        app.run()
-    }
-
+private enum LiveSync {
     static func verify(_ player: Player) async throws {
         let source = ScriptPlayerSource(player)
         let engine = Engine(source: source)
+        // The test runner has separate defaults. Do not change the user's overlay preference.
+        engine.overlay.enabled = true
         var latest = PlaybackState()
         let receive = source.onChange
         source.onChange = {
@@ -37,31 +34,22 @@ enum LiveSync {
 
         // Wait up to 3 seconds for the asynchronous AppleScriptRunner snapshot to arrive.
         for _ in 0..<30 {
-            if engine.track != nil { break }
+            if engine.track != nil || latest.notice != nil { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        guard let track = engine.track else {
-            print("未读到正在播放的歌曲")
-            exit(1)
-        }
+        let track = try #require(engine.track, "未读到歌曲，检查自动化权限")
+        try #require(latest.status == .playing, "请先播放一首带同步歌词的歌曲")
         print(player.rawValue, "时长", track.duration, "位置", latest.clock.position())
 
         for _ in 0..<100 {
-            if engine.lyrics != nil, engine.overlay.isVisible { break }
+            if engine.lyrics != nil || engine.track != track { break }
             try await Task.sleep(for: .milliseconds(250))
         }
-        if engine.desktop.style.announce {
-            try await Task.sleep(for: .seconds(LyricSchedule.announceDuration + 0.1))
-        }
-        guard let lyrics = engine.lyrics, engine.track == track else {
-            print("没有同步歌词或歌曲已切换")
-            exit(1)
-        }
+        try #require(engine.track == track, "歌曲已切换")
+        let lyrics = try #require(engine.lyrics, "没有同步歌词")
         print("来源", lyrics.source, "逐字", lyrics.isWordSynced)
-        guard !lyrics.lines.isEmpty else {
-            print("没有同步歌词")
-            exit(1)
-        }
+        try #require(!lyrics.lines.isEmpty, "没有同步歌词")
+        try #require(engine.overlay.isVisible, "当前歌词窗口隐藏，请在有歌词的片段中验证")
         try await sample(player, engine, lyrics, track) { latest }
     }
 
@@ -74,12 +62,10 @@ enum LiveSync {
         var matches = 0
         for _ in 0..<24 {
             try await Task.sleep(for: .milliseconds(500))
-            guard let position = await reader.fetchPosition(), engine.track == track, state().status == .playing else {
-                print("播放状态已改变或无法读取进度")
-                exit(1)
-            }
+            let position = try #require(await reader.fetchPosition(), "无法读取进度")
+            try #require(engine.track == track && state().status == .playing, "播放状态已改变")
             let latest = state()
-            let time = position + engine.currentOffset - engine.output.delay
+            let time = engine.timeline.lyricTime(at: position)
             let decision = LyricSchedule.decide(at: time, in: lyrics.lines)
             let canvas =
                 NSApp.windows.compactMap { $0 as? OverlayPanel }.first(where: { $0.isVisible })?
@@ -104,6 +90,29 @@ enum LiveSync {
             if case .lyric(let idx, _, _) = decision.presentation { displayed.insert(idx) }
         }
         print("匹配", matches, "/24 行号", displayed.sorted(), "最大时钟偏差", maxDrift)
-        guard matches == 24, displayed.count >= 2, maxDrift <= PlaybackClock.driftTolerance else { exit(1) }
+        #expect(matches == 24)
+        #expect(displayed.count >= 2)
+        #expect(maxDrift <= PlaybackClock.driftTolerance)
+    }
+}
+
+@Test(.enabled(if: livePlayerID != nil))
+@MainActor func verifyLivePlaybackArtwork() async throws {
+    let player = try #require(livePlayerID.flatMap(Player.init(rawValue:)))
+    _ = NSApplication.shared
+    let source = ScriptPlayerSource(player)
+    guard let artwork = await source.fetchArtwork() else {
+        print("当前曲目未提供封面，未验证封面解码")
+        return
+    }
+    switch artwork {
+    case .data(let bytes):
+        #expect(player == .music)
+        #expect(ArtworkLoader.decode(bytes) != nil)
+        print("已读取本地封面")
+    case .url(let url):
+        #expect(player == .spotify)
+        #expect(ArtworkLoader.isAllowedArtworkURL(url))
+        print("已读取远程封面地址")
     }
 }

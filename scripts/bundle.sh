@@ -11,7 +11,7 @@ esac
 
 args+=(-Xlinker -rpath -Xlinker "@executable_path/../Frameworks")
 app="build/Lyra.app"
-plutil -lint Resources/Info.plist
+plutil -lint Resources/Info.plist Sources/Lyra/Resources/*.lproj/*.strings
 swift build "${args[@]}"
 bin="$(swift build "${args[@]}" --show-bin-path)/Lyra"
 rm -rf "$app"
@@ -19,6 +19,15 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Framewor
 cp "$bin" "$app/Contents/MacOS/Lyra"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+for locale in en zh-Hans; do
+    ditto "Sources/Lyra/Resources/${locale}.lproj" "$app/Contents/Resources/${locale}.lproj"
+    for table in Localizable.strings InfoPlist.strings; do
+        if [[ ! -f "$app/Contents/Resources/${locale}.lproj/${table}" ]]; then
+            echo "缺少本地化资源：${locale}.lproj/${table}" >&2
+            exit 1
+        fi
+    done
+done
 ditto "$(dirname "$bin")/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 
 sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"

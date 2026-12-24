@@ -51,6 +51,10 @@ import Testing
     style.showMenuBarIcon = false
     #expect(style.hoverAction == .controls)
     #expect(!style.shouldFade(near: true))
+    style.hoverAction = .fade
+    #expect(style.hoverAction == .controls)
+    style.hoverAction = .none
+    #expect(style.hoverAction == .controls)
 
     style.size = 42
     style.spacing = 16
@@ -81,7 +85,12 @@ import Testing
 
     style.sung = Ink(hex: 0x123456)
     #expect(style.matchedPaletteID == nil)
-    #expect(style.matchedPaletteName == "自定义")
+    L10n.withLanguage(.zhHans) {
+        #expect(style.matchedPaletteName == "自定义")
+    }
+    L10n.withLanguage(.en) {
+        #expect(style.matchedPaletteName == "Custom")
+    }
 
     let encoded = try JSONEncoder().encode(style)
     let decoded = try JSONDecoder().decode(DesktopStyle.self, from: encoded)
@@ -340,6 +349,157 @@ import Testing
 
     let outro = LyricSchedule.decide(at: 35, in: lines)
     #expect(outro == LyricDecision(presentation: .hidden, nextWake: nil))
+}
+
+@Test func lyricSchedulePausedHoldsActiveOrRecentLine() {
+    let lines = [
+        Line(start: 10, end: 14, words: [Word(start: 10, end: 14, text: "First line")]),
+        Line(start: 16, end: 20, words: [Word(start: 16, end: 20, text: "Second line")]),
+        Line(start: 30, end: 34, words: [Word(start: 30, end: 34, text: "Third line")]),
+    ]
+
+    #expect(LyricSchedule.decidePaused(at: 3, in: lines) == .hidden)
+    #expect(LyricSchedule.decidePaused(at: 8, in: lines) == .hidden)
+    #expect(LyricSchedule.decidePaused(at: 11.5, in: lines) == .lyric(index: 0, nextIndex: 1, elapsed: 1.5))
+    #expect(LyricSchedule.decidePaused(at: 22, in: lines) == .lyric(index: 1, nextIndex: 2, elapsed: 4))
+    #expect(LyricSchedule.decidePaused(at: 28.5, in: lines) == .lyric(index: 1, nextIndex: 2, elapsed: 4))
+    #expect(LyricSchedule.decidePaused(at: 35, in: lines) == .lyric(index: 2, nextIndex: nil, elapsed: 4))
+    #expect(LyricSchedule.decidePaused(at: 1, in: []) == .hidden)
+}
+
+@Test @MainActor func pausedCanvasStopsSweepAnimationAndSoftensOpacity() {
+    var style = DesktopStyle()
+    style.karaoke = true
+    style.opacity = 1.0
+    let line = Line(
+        start: 0, end: 6,
+        words: [
+            Word(start: 0, end: 3, text: "Hello "),
+            Word(start: 3, end: 6, text: "world"),
+        ])
+
+    let canvas = LyricCanvas(frame: .zero, blendingMode: .withinWindow)
+    canvas.draw(line, next: nil, elapsed: 2.0, style: style, tightMaxSpan: 600, paused: false)
+    #expect(canvas.alphaValue == 1.0)
+    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        #expect(canvas.main.hasActiveSweepAnimation)
+    }
+
+    canvas.draw(line, next: nil, elapsed: 2.0, style: style, tightMaxSpan: 600, paused: true)
+    #expect(!canvas.main.hasActiveSweepAnimation)
+    #expect(abs(canvas.alphaValue - LyricCanvas.pausedOpacityMultiplier) < 0.001)
+}
+
+@MainActor
+private final class OverlayTestPlayerSource: PlayerSource {
+    var onChange: ((PlaybackState) -> Void)?
+    func start() {}
+    func stop() {}
+    func emit(_ state: PlaybackState) { onChange?(state) }
+}
+
+@Test @MainActor func engineOverlayUnifiesWaitingMissingAndPausedStates() async throws {
+    let savedStyle = UserDefaults.standard.data(forKey: "desktopStyle")
+    let savedOverlay = UserDefaults.standard.object(forKey: "overlayEnabled")
+    defer {
+        if let savedStyle {
+            UserDefaults.standard.set(savedStyle, forKey: "desktopStyle")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "desktopStyle")
+        }
+        if let savedOverlay {
+            UserDefaults.standard.set(savedOverlay, forKey: "overlayEnabled")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "overlayEnabled")
+        }
+    }
+
+    let source = OverlayTestPlayerSource()
+    let engine = Engine(source: source)
+    engine.store.sources.replace(with: [])
+    var style = DesktopStyle()
+    style.opacity = 1.0
+    style.hideFullScreen = false
+    style.hideOnCapture = false
+    engine.desktop.style = style
+    engine.overlayEnabled = true
+    defer { engine.overlay.hide() }
+
+    L10n.withLanguage(.zhHans) {
+        engine.start()
+        #expect(engine.overlay.activeMainText == "等待播放")
+        #expect(!engine.overlay.hasTrack)
+        #expect(engine.overlay.canvasAlpha == 1.0)
+    }
+
+    L10n.withLanguage(.en) {
+        engine.refreshLocalization()
+        #expect(engine.overlay.activeMainText == "Waiting for Playback")
+    }
+
+    // Track with no lyrics displays "Title — Artist · 未找到同步歌词" in both playing and paused states.
+    let missingTrack = TrackInfo(title: "晴天", artist: "周杰伦", album: "叶惠美", duration: 269)
+    source.emit(
+        PlaybackState(
+            status: .playing, track: missingTrack,
+            clock: PlaybackClock(anchorPosition: 10, anchorHost: CACurrentMediaTime(), rate: 1)))
+    let expectedMissingSuffix = L10n.string("status.notFound")
+    for _ in 0..<50 where engine.overlay.activeMainText?.hasSuffix(expectedMissingSuffix) != true {
+        try await Task.sleep(for: .milliseconds(15))
+    }
+    L10n.withLanguage(.zhHans) {
+        engine.refreshLocalization()
+        #expect(engine.overlay.activeMainText == "晴天 — 周杰伦 · 未找到同步歌词")
+        #expect(engine.overlay.hasTrack)
+        #expect(engine.overlay.canvasAlpha == 1.0)
+
+        source.emit(
+            PlaybackState(
+                status: .paused, track: missingTrack,
+                clock: PlaybackClock(anchorPosition: 10, anchorHost: CACurrentMediaTime(), rate: 0)))
+        #expect(engine.overlay.activeMainText == "晴天 — 周杰伦 · 未找到同步歌词")
+        #expect(abs(engine.overlay.canvasAlpha - LyricCanvas.pausedOpacityMultiplier) < 0.001)
+    }
+    L10n.withLanguage(.en) {
+        engine.refreshLocalization()
+        #expect(engine.overlay.activeMainText == "晴天 — 周杰伦 · No synced lyrics found")
+    }
+
+    // Track with lyrics keeps the active line when paused, stops sweep animation, and dims opacity.
+    let syncedTrack = TrackInfo(
+        title: "夜曲", artist: "周杰伦", album: "十一月的萧邦", duration: 226,
+        embedded: "[00:05.00]一群嗜血的蚂蚁\n[00:12.00]被腐肉所吸引"
+    )
+    source.emit(
+        PlaybackState(
+            status: .playing, track: syncedTrack,
+            clock: PlaybackClock(anchorPosition: 7, anchorHost: CACurrentMediaTime(), rate: 1)))
+    for _ in 0..<50 where engine.lyrics == nil {
+        try await Task.sleep(for: .milliseconds(15))
+    }
+    source.emit(
+        PlaybackState(
+            status: .paused, track: syncedTrack,
+            clock: PlaybackClock(anchorPosition: 7, anchorHost: CACurrentMediaTime(), rate: 0)))
+    #expect(engine.overlay.activeMainText == "一群嗜血的蚂蚁")
+    #expect(!engine.overlay.hasActiveSweepAnimation)
+    #expect(abs(engine.overlay.canvasAlpha - LyricCanvas.pausedOpacityMultiplier) < 0.001)
+
+    // Stopping returns to "等待播放" at normal opacity.
+    L10n.withLanguage(.zhHans) {
+        source.emit(PlaybackState(status: .stopped, track: nil))
+        #expect(engine.overlay.activeMainText == "等待播放")
+        #expect(engine.overlay.canvasAlpha == 1.0)
+    }
+
+    // Hiding the menu bar icon prevents losing all settings entry points when closing the mini card.
+    let card = MiniCardController(engine: engine)
+    card.show()
+    engine.desktop.style.showMenuBarIcon = false
+    engine.overlayEnabled = false
+    #expect(!engine.overlayEnabled)
+    card.close()
+    #expect(engine.overlayEnabled)
 }
 
 @Test func announcePreemptedByActiveLyric() {

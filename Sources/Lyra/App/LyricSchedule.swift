@@ -114,6 +114,26 @@ enum LyricSchedule {
         return LyricDecision(presentation: .hidden, nextWake: upcoming.start - leadInDuration)
     }
 
+    /// Resolves what the overlay should hold while paused: keep the active lyric line at its paused
+    /// progress, fall back to the most recent spoken line during an interlude/outro, or `.hidden`
+    /// before the first line so the engine can display the track title.
+    static func decidePaused(at position: TimeInterval, in lines: [Line]) -> LyricPresentation {
+        guard !lines.isEmpty else { return .hidden }
+        let active = decide(at: position, in: lines).presentation
+        if case .lyric = active {
+            return active
+        }
+        let idx = index(of: position, in: lines)
+        guard idx >= 0, let prior = lines[...idx].lastIndex(where: { !$0.isBlank }) else {
+            return .hidden
+        }
+        return .lyric(
+            index: prior,
+            nextIndex: nextNonBlank(from: prior + 1, in: lines),
+            elapsed: max(0, lines[prior].end - lines[prior].start)
+        )
+    }
+
     static func shouldShowAnnounce(
         remaining: TimeInterval,
         at position: TimeInterval,

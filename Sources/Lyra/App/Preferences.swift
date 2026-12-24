@@ -2,11 +2,31 @@ import Foundation
 
 /// 仅本地 UserDefaults，没有任何上报。
 struct Preferences: Sendable {
+    static let appLanguageKey = "appLanguage"
     nonisolated(unsafe) var defaults: UserDefaults = .standard
+
+    var appLanguage: AppLanguage {
+        get {
+            defaults.string(forKey: Self.appLanguageKey).flatMap(AppLanguage.init(rawValue:)) ?? .system
+        }
+        nonmutating set {
+            defaults.set(newValue.rawValue, forKey: Self.appLanguageKey)
+        }
+    }
 
     var overlayEnabled: Bool {
         get { defaults.object(forKey: "overlayEnabled") as? Bool ?? true }
         nonmutating set { defaults.set(newValue, forKey: "overlayEnabled") }
+    }
+
+    var miniCardPinned: Bool {
+        get { defaults.object(forKey: "miniCardPinned") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "miniCardPinned") }
+    }
+
+    var miniCardShowTranslation: Bool {
+        get { defaults.object(forKey: "miniCardShowTranslation") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "miniCardShowTranslation") }
     }
 
     /// 每首歌单独的时间偏移（秒）。正值 = 歌词提前出现。
@@ -45,27 +65,27 @@ enum LibrarySource: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .amll: return "AMLL 社区曲库"
-        case .kugou: return "酷狗音乐"
-        case .netease: return "网易云音乐"
-        case .qq: return "QQ 音乐"
-        case .kuwo: return "酷我音乐"
-        case .lrclib: return "LRCLIB"
-        case .vibe: return "VIBE"
-        case .petitlyrics: return "PetitLyrics"
+        case .amll: return L10n.string("source.amll.name")
+        case .kugou: return L10n.string("source.kugou.name")
+        case .netease: return L10n.string("source.netease.name")
+        case .qq: return L10n.string("source.qq.name")
+        case .kuwo: return L10n.string("source.kuwo.name")
+        case .lrclib: return L10n.string("source.lrclib.name")
+        case .vibe: return L10n.string("source.vibe.name")
+        case .petitlyrics: return L10n.string("source.petitlyrics.name")
         }
     }
 
     var capability: String {
         switch self {
-        case .amll: return "精校逐字 · 译文"
-        case .kugou: return "KRC 逐字 · 译文"
-        case .netease: return "YRC 逐字 · 译文"
-        case .qq: return "QRC 逐字 · 译文"
-        case .kuwo: return "LRCX 逐字 · 译文"
-        case .lrclib: return "欧美同步补全"
-        case .vibe: return "韩语同步专补"
-        case .petitlyrics: return "日语逐字 · 同步专补"
+        case .amll: return L10n.string("source.amll.capability")
+        case .kugou: return L10n.string("source.kugou.capability")
+        case .netease: return L10n.string("source.netease.capability")
+        case .qq: return L10n.string("source.qq.capability")
+        case .kuwo: return L10n.string("source.kuwo.capability")
+        case .lrclib: return L10n.string("source.lrclib.capability")
+        case .vibe: return L10n.string("source.vibe.capability")
+        case .petitlyrics: return L10n.string("source.petitlyrics.capability")
         }
     }
 

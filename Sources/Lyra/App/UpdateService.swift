@@ -14,7 +14,9 @@ final class UpdateService: NSObject, ObservableObject, SPUUpdaterDelegate, NSMen
     @Published private var automaticallyChecks = false
     @Published private var automaticallyDownloads = false
 
-    var title: String { version.map { "更新至 v\($0)…" } ?? "检查更新…" }
+    var title: String {
+        version.map { L10n.format("update.available", $0) } ?? L10n.string("update.check")
+    }
 
     nonisolated static func versionLabel(_ shortVersion: String?) -> String {
         guard let shortVersion, !shortVersion.isEmpty else { return "Lyra" }
@@ -79,20 +81,29 @@ final class UpdateService: NSObject, ObservableObject, SPUUpdaterDelegate, NSMen
 
 struct UpdateSettings: View {
     @ObservedObject private var service = UpdateService.shared
+    @ObservedObject private var l10n = Localization.shared
 
     var body: some View {
-        Section("软件更新") {
+        Section(L10n.string("update.section")) {
             LabeledContent(
                 UpdateService.versionLabel(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
             ) {
                 Button(service.title) { service.check() }.disabled(!service.canCheck)
             }
-            Toggle("自动检查更新", isOn: $service.checks).disabled(!service.available)
-            Toggle("自动下载并在退出时安装", isOn: $service.downloads)
+            Toggle(L10n.string("update.autoCheck"), isOn: $service.checks).disabled(!service.available)
+            Toggle(L10n.string("update.autoDownload"), isOn: $service.downloads)
                 .disabled(!service.available || !service.checks)
             if let date = service.lastCheck {
-                LabeledContent("上次检查", value: date.formatted())
+                LabeledContent(L10n.string("update.lastChecked"), value: formattedDate(date))
             }
         }
+    }
+
+    private func formattedDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = l10n.locale
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 }

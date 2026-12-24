@@ -7,8 +7,11 @@ import UniformTypeIdentifiers
 @MainActor
 final class Engine {
     let overlay = OverlayController()
-    var onStatus: ((String) -> Void)?
+    private let card: MiniCardPresenter
+    var miniCardModel: MiniCardModel { card.model }
+    var onStatus: ((String, String?) -> Void)?
     var onMenuBarVisibilityChange: ((Bool) -> Void)?
+    var onStyleChange: ((DesktopStyle) -> Void)?
 
     let output = OutputMonitor()
     let desktop = DesktopModel()
@@ -20,28 +23,112 @@ final class Engine {
     private var searchTask: Task<Void, Never>?
     let store = LyricsStore(providers: LibrarySource.ordered.filter(\.enabled).map(\.provider))
     private let prefs = Preferences()
+    private enum LyricsStatusState: Equatable {
+        case idle
+        case identifying
+        case loading
+        case loaded(isWordSynced: Bool, source: LyricOrigin)
+        case notFound
+        case failed(pinned: Bool)
+
+        var localizedText: String {
+            switch self {
+            case .idle:
+                return L10n.string("status.waiting")
+            case .identifying:
+                return L10n.string("status.identifying")
+            case .loading:
+                return L10n.string("status.fetching")
+            case .loaded(let isWordSynced, let source):
+                let key = isWordSynced ? "status.wordSynced" : "status.lineSynced"
+                return L10n.format(key, L10n.localizedSource(source))
+            case .notFound:
+                return L10n.string("status.notFound")
+            case .failed(let pinned):
+                return L10n.string(pinned ? "status.localReadFailed" : "status.fetchFailed")
+            }
+        }
+    }
+
     private var state = PlaybackState()
-    private(set) var lyrics: Lyrics?
-    private var lyricsStatus = ""
+    private var deferredLookup = false
+    private(set) var lyrics: Lyrics? { didSet { card.setLyrics(lyrics) } }
+    private var lyricsStatusState: LyricsStatusState = .idle
     private var loadTask: Task<Void, Never>?
     private var timer: Timer?
+    private nonisolated(unsafe) var languageObserver: NSObjectProtocol?
 
-    init(source: PlayerSource) {
+    var isMiniCardVisible: Bool {
+        get { card.model.isVisible }
+        set {
+            guard newValue != isMiniCardVisible else { return }
+            guard newValue else {
+                card.hide()
+                return
+            }
+            card.model.isVisible = true
+            card.setLyrics(lyrics)
+            syncMiniCard()
+            if state.status != .playing { source.syncIfNeeded() }
+        }
+    }
+
+    init(source: PlayerSource, artworkLoader: ArtworkLoader = .shared) {
         self.source = source
+        card = MiniCardPresenter(
+            source: source, loader: artworkLoader, allowRemote: !store.sources.snapshot().providers.isEmpty)
         output.changed = { [weak self] in self?.refresh() }
-        overlay.enabled = prefs.overlayEnabled
+        var initialOverlayEnabled = prefs.overlayEnabled
+        if !desktop.style.showMenuBarIcon && !initialOverlayEnabled {
+            initialOverlayEnabled = true
+            prefs.overlayEnabled = true
+        }
+        overlay.enabled = initialOverlayEnabled
+        miniCardModel.overlayEnabled = initialOverlayEnabled
+        miniCardModel.pinned = prefs.miniCardPinned
+        miniCardModel.showTranslation = prefs.miniCardShowTranslation
+        miniCardModel.script = desktop.style.script
+        miniCardModel.karaoke = desktop.style.karaoke
         overlay.onScreenMove = { [weak self] in self?.desktop.objectWillChange.send() }
-        overlay.onEnvironmentChange = { [weak self] in self?.refresh() }
+        overlay.onEnvironmentChange = { [weak self] in
+            guard let self else { return }
+            self.onStyleChange?(self.desktop.style)
+            self.refresh()
+        }
         desktop.changed = { [weak self] style in
-            self?.overlay.style = style
-            self?.onMenuBarVisibilityChange?(style.showMenuBarIcon)
-            self?.refresh()
+            guard let self else { return }
+            self.overlay.style = style
+            self.onMenuBarVisibilityChange?(style.showMenuBarIcon)
+            self.onStyleChange?(style)
+            if !style.showMenuBarIcon && !self.overlayEnabled && !self.isMiniCardVisible {
+                self.overlayEnabled = true
+                return
+            }
+            self.refresh()
         }
         desktop.sourcesChanged = { [weak self] in self?.sourcesChanged() }
         source.onChange = { [weak self] new in self?.handle(new) }
+        languageObserver = NotificationCenter.default.addObserver(
+            forName: .lyraLanguageDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.refreshLocalization() }
+        }
     }
 
-    func start() { source.start() }
+    deinit {
+        if let languageObserver { NotificationCenter.default.removeObserver(languageObserver) }
+    }
+
+    func refreshLocalization() {
+        publishStatus()
+        refresh()
+    }
+
+    func start() {
+        source.start()
+        publishStatus()
+        refresh()
+    }
 
     // MARK: - 菜单用的接口
 
@@ -50,8 +137,42 @@ final class Engine {
         set {
             prefs.overlayEnabled = newValue
             overlay.enabled = newValue
+            miniCardModel.overlayEnabled = newValue
             refresh()
         }
+    }
+
+    var miniCardPinned: Bool {
+        get { prefs.miniCardPinned }
+        set {
+            prefs.miniCardPinned = newValue
+            miniCardModel.pinned = newValue
+        }
+    }
+
+    var miniCardShowTranslation: Bool {
+        get { prefs.miniCardShowTranslation }
+        set {
+            prefs.miniCardShowTranslation = newValue
+            miniCardModel.showTranslation = newValue
+        }
+    }
+
+    func togglePlayPause() {
+        Task { [source] in await source.perform(.togglePlayPause) }
+    }
+
+    func nextTrack() {
+        Task { [source] in await source.perform(.nextTrack) }
+    }
+
+    func previousTrack() {
+        Task { [source] in await source.perform(.previousTrack) }
+    }
+
+    func seek(to seconds: TimeInterval) {
+        guard let clamped = PlayerCommand.clampedSeek(seconds) else { return }
+        Task { [source] in await source.perform(.seek(clamped)) }
     }
 
     var currentOffset: TimeInterval {
@@ -78,7 +199,8 @@ final class Engine {
         searchTask?.cancel()
         desktop.operation?.cancel()
         store.sources.replace(with: LibrarySource.ordered.filter(\.enabled).map(\.provider))
-        if !pinned, let track, !editing { load(track, force: false) }
+        card.setRemoteAccess(!store.sources.snapshot().providers.isEmpty)
+        if !pinned, let track, !editing { load(track, force: false, cachedOnly: state.status == .paused) }
     }
 
     func search(_ track: TrackInfo, receive: @escaping (Result<[Lyrics], Error>) -> Void) -> Task<Void, Never> {
@@ -134,7 +256,7 @@ final class Engine {
                 load(track, force: true)
             } catch {
                 guard !Task.isCancelled else { return }
-                showError("无法解除锁定，请检查本地歌词文件的访问权限。")
+                showError(L10n.string("alert.unlockFailed"))
                 if state.track == track { load(track, force: false) }
             }
         }
@@ -146,7 +268,7 @@ final class Engine {
         panel.allowedContentTypes = ["lrc", "yrc", "krc", "ttml"].compactMap { UTType(filenameExtension: $0) }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard state.track == track else {
-            showError("歌曲已切换，请重新选择歌词。")
+            showError(L10n.string("alert.trackChanged"))
             return
         }
         loadTask?.cancel()
@@ -160,7 +282,7 @@ final class Engine {
                 display(local)
             } catch {
                 guard !Task.isCancelled else { return }
-                showError("无法导入，请检查文件是否包含有效的同步歌词，且不超过 2 MB。")
+                showError(L10n.string("alert.importFailed"))
                 if state.track == track { load(track, force: false) }
             }
         }
@@ -180,6 +302,9 @@ final class Engine {
             if song == state.track {
                 state = new
                 state.track = song
+                if deferredLookup, new.status == .playing, !editing, !pinned, lyrics == nil {
+                    load(song, force: false)
+                }
                 refresh()
                 return
             }
@@ -191,17 +316,22 @@ final class Engine {
         resolution?.cancel()
         pending = nil
         loadTask?.cancel()
+        deferredLookup = false
         state = PlaybackState()
         pinned = false
         lyrics = nil
-        lyricsStatus = ""
-        refresh()
+        lyricsStatusState = .idle
         guard let song = new.track else {
-            onStatus?(new.message ?? "等待播放…")
+            state.message = new.message
+            state.notice = new.notice
+            refresh()
+            publishStatus()
             return
         }
         pending = new
-        onStatus?("正在识别歌曲…")
+        lyricsStatusState = .identifying
+        publishStatus()
+        refresh()
         resolution = Task { [weak self, store] in
             let resolved = await store.resolve(song)
             guard let self, !Task.isCancelled, let latest = pending else { return }
@@ -209,14 +339,15 @@ final class Engine {
             state = latest
             state.track = resolved
             if desktop.style.announce { noticeEnd = Date().addingTimeInterval(LyricSchedule.announceDuration) }
-            load(resolved, force: false)
+            load(resolved, force: false, cachedOnly: latest.status == .paused)
             refresh()
         }
     }
 
     private func load(_ track: TrackInfo, force: Bool, cachedOnly: Bool = false) {
         loadTask?.cancel()
-        lyricsStatus = "获取歌词中…"
+        deferredLookup = cachedOnly
+        lyricsStatusState = .loading
         publishStatus()
         loadTask = Task { [weak self] in
             guard let self else { return }
@@ -232,8 +363,9 @@ final class Engine {
                 display(result)
             } catch {
                 guard !Task.isCancelled else { return }
-                lyricsStatus = pinned ? "本地歌词无法读取，请重新导入" : "获取失败，请重新获取歌词"
+                lyricsStatusState = .failed(pinned: pinned)
                 publishStatus()
+                refresh()
             }
         }
     }
@@ -241,9 +373,9 @@ final class Engine {
     private func display(_ result: Lyrics?) {
         lyrics = result
         if let result {
-            lyricsStatus = (result.isWordSynced ? "逐字歌词 · " : "行级歌词 · ") + result.source
+            lyricsStatusState = .loaded(isWordSynced: result.isWordSynced, source: result.origin)
         } else {
-            lyricsStatus = "未找到同步歌词，可导入本地文件"
+            lyricsStatusState = .notFound
         }
         publishStatus()
         refresh()
@@ -251,38 +383,111 @@ final class Engine {
 
     private func publishStatus() {
         guard let t = state.track else {
-            onStatus?("等待播放…")
+            let text =
+                pending != nil
+                ? lyricsStatusState.localizedText
+                : (state.displayMessage ?? L10n.string("status.waiting"))
+            onStatus?(text, nil)
+            syncMiniCard()
             return
         }
-        onStatus?("\(t.title) — \(t.artist) · \(lyricsStatus)")
+        onStatus?(trackHeader(for: t), lyricsStatusState.localizedText)
+        syncMiniCard()
+    }
+
+    var timeline: LyricTimeline {
+        LyricTimeline(songOffset: currentOffset, outputDelay: output.delay)
+    }
+
+    private func syncMiniCard() {
+        guard isMiniCardVisible else { return }
+        let status =
+            track == nil && pending == nil
+            ? (state.displayMessage ?? L10n.string("status.waiting")) : lyricsStatusState.localizedText
+        card.update(state, timeline: timeline, style: desktop.style, status: status)
     }
 
     // MARK: - 渲染调度
 
+    private func trackHeader(for track: TrackInfo) -> String {
+        [track.title, track.artist].filter { !$0.isEmpty }.joined(separator: " — ")
+    }
+
+    private func missingLyricsText(for track: TrackInfo) -> String {
+        let header = desktop.style.convert(trackHeader(for: track))
+        let suffix: String
+        switch lyricsStatusState {
+        case .identifying, .loading, .failed:
+            suffix = lyricsStatusState.localizedText
+        case .idle, .loaded, .notFound:
+            suffix = L10n.string("status.notFound")
+        }
+        return header.isEmpty ? suffix : "\(header) · \(suffix)"
+    }
+
     private func refresh() {
         timer?.invalidate()
         timer = nil
+        syncMiniCard()
 
-        guard state.status == .playing, let track else {
-            overlay.hasTrack = state.track != nil
-            overlay.hide()
+        guard let track else {
+            overlay.hasTrack = false
+            if let pending {
+                let text =
+                    pending.track.map {
+                        let header = desktop.style.convert(trackHeader(for: $0))
+                        let suffix = lyricsStatusState.localizedText
+                        return header.isEmpty ? suffix : "\(header) · \(suffix)"
+                    } ?? lyricsStatusState.localizedText
+                overlay.showStatus(text, paused: pending.status == .paused)
+            } else {
+                overlay.showStatus(state.displayMessage ?? L10n.string("status.waiting"), paused: false)
+            }
             return
         }
-        overlay.hasTrack = true
 
-        let key = track.cacheKey
-        let pos = state.clock.position() + prefs.offset(for: key) - output.delay
-        let remaining = noticeEnd.timeIntervalSinceNow
-        if desktop.style.announce, LyricSchedule.shouldShowAnnounce(remaining: remaining, at: pos, in: lyrics?.lines) {
-            let text = [track.title, track.artist].filter { !$0.isEmpty }.joined(separator: " — ")
-            schedule(after: LyricSchedule.announceWakeDelay(remaining: remaining, at: pos, in: lyrics?.lines))
-            overlay.show(
-                current: Line(start: 0, end: 2, words: [Word(start: 0, end: 2, text: text)]), next: nil, elapsed: 0)
+        if state.status == .stopped {
+            overlay.hasTrack = false
+            overlay.showStatus(state.displayMessage ?? L10n.string("status.waiting"), paused: false)
+            return
+        }
+
+        overlay.hasTrack = true
+        let pos = timeline.lyricTime(at: state.clock.position())
+
+        if state.status == .paused {
+            guard let lyrics, !lyrics.lines.isEmpty else {
+                overlay.showStatus(missingLyricsText(for: track), paused: true)
+                return
+            }
+            switch LyricSchedule.decidePaused(at: pos, in: lyrics.lines) {
+            case .lyric(let index, let nextIndex, let elapsed):
+                overlay.show(
+                    current: lyrics.lines[index],
+                    next: nextIndex.map { lyrics.lines[$0] },
+                    elapsed: elapsed,
+                    paused: true
+                )
+            case .hidden, .cue:
+                let header = desktop.style.convert(trackHeader(for: track))
+                overlay.showStatus(header.isEmpty ? L10n.string("status.waiting") : header, paused: true)
+            }
             return
         }
 
         guard let lyrics, !lyrics.lines.isEmpty else {
-            overlay.hide()
+            overlay.showStatus(missingLyricsText(for: track), paused: false)
+            return
+        }
+
+        let remaining = noticeEnd.timeIntervalSinceNow
+        if desktop.style.announce, LyricSchedule.shouldShowAnnounce(remaining: remaining, at: pos, in: lyrics.lines) {
+            let text = trackHeader(for: track)
+            schedule(after: LyricSchedule.announceWakeDelay(remaining: remaining, at: pos, in: lyrics.lines))
+            overlay.show(
+                current: Line(start: 0, end: 2, words: [Word(start: 0, end: 2, text: text)]),
+                next: nil, elapsed: 0, paused: false
+            )
             return
         }
 
@@ -297,7 +502,7 @@ final class Engine {
         case .hidden:
             overlay.hide()
         case .lyric(let index, let nextIndex, let elapsed):
-            overlay.show(current: lines[index], next: nextIndex.map { lines[$0] }, elapsed: elapsed)
+            overlay.show(current: lines[index], next: nextIndex.map { lines[$0] }, elapsed: elapsed, paused: false)
         case .cue(let total, let remaining):
             overlay.showCue(total: total, remaining: remaining)
         }

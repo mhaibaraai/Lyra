@@ -9,6 +9,7 @@ final class SourceHub: PlayerSource {
     private let sources: [PlayerSource]
     private var playing: [Int] = []
     private var latest: [Int: PlaybackState] = [:]
+    private var selected: Int?
 
     init(_ sources: [PlayerSource]) {
         self.sources = sources
@@ -24,25 +25,47 @@ final class SourceHub: PlayerSource {
         for source in sources { source.stop() }
         playing.removeAll()
         latest.removeAll()
+        selected = nil
+    }
+
+    func syncIfNeeded() {
+        for source in sources { source.syncIfNeeded() }
+    }
+
+    func fetchArtwork() async -> PlayerArtwork? {
+        guard let source = activeSource() else { return nil }
+        return await source.fetchArtwork()
+    }
+
+    func perform(_ command: PlayerCommand) async {
+        guard let source = activeSource() else { return }
+        await source.perform(command)
+    }
+
+    private func activeSource() -> PlayerSource? {
+        selected.map { sources[$0] }
     }
 
     private func receive(_ index: Int, _ state: PlaybackState) {
-        let previous = latest[index]
-        let wasActive = playing.last == index
-        latest[index] = state
-        if state.status == .playing {
-            if previous?.status != .playing || previous?.track != state.track {
-                playing.removeAll { $0 == index }
-                playing.append(index)
-            }
-            if playing.last == index { onChange?(state) }
-        } else {
+        let previous = latest.updateValue(state, forKey: index)
+        let priorSelection = selected
+        if state.status != .playing || previous?.status != .playing || previous?.track != state.track {
             playing.removeAll { $0 == index }
-            if wasActive {
-                onChange?(playing.last.flatMap { latest[$0] } ?? state)
-            } else if playing.isEmpty, previous?.status == .paused || state.message != nil || previous?.message != nil {
-                onChange?(state)
+            if state.status == .playing { playing.append(index) }
+        }
+
+        // Background corrections must never move the controls away from the displayed song.
+        if let active = playing.last {
+            selected = active
+        } else if selected.flatMap({ latest[$0]?.track }) == nil {
+            selected = sources.indices.first { latest[$0]?.track != nil }
+        }
+        if let selected {
+            if selected == index || selected != priorSelection, let current = latest[selected] {
+                onChange?(current)
             }
+        } else if priorSelection == index || state.message != nil || previous?.message != nil {
+            onChange?(state)
         }
     }
 }

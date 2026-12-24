@@ -11,7 +11,7 @@ final class DesktopModel: ObservableObject {
     @Published var order = LibrarySource.ordered
     @Published var enabled = Set(LibrarySource.ordered.filter(\.enabled))
     @Published var report = LibrarySummary()
-    @Published var message = ""
+    @Published var message: StatusMessage?
     @Published var busy = false
     @Published var confirm = false
     @Published var lightPreview = false

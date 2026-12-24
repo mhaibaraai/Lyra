@@ -49,8 +49,7 @@ extension LyricRanking {
             for (lineIndex, translation) in aligned {
                 merged.lyrics.lines[lineIndex].translation = translation
             }
-            let donorBase = donor.lyrics.source.components(separatedBy: " · ").first ?? donor.lyrics.source
-            merged.lyrics.source = "\(winner.lyrics.source) · 含\(donorBase)译文"
+            merged.lyrics.translationSource = donor.lyrics.translationSource ?? donor.lyrics.source
             return merged
         }
         return winner

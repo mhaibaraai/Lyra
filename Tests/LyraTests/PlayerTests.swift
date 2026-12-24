@@ -46,3 +46,80 @@ import Testing
     #expect(clock.sampleInterval(at: 12) <= 0.1)
     #expect(clock.sampleInterval(at: 16) == 1)
 }
+
+@Test @MainActor func pauseAndResumeWithoutTimelyNotifications() async throws {
+    actor PlayerStub: PlayerIPC {
+        var status = PlayStatus.playing
+        nonisolated func isRunning() -> Bool { true }
+        func fetchSnapshot() -> PlayerSnapshot? {
+            PlayerSnapshot(
+                title: "One", artist: "Artist", album: "", duration: 240, position: 10, extraInfo: "", kindInfo: "",
+                status: status)
+        }
+        func fetchPosition() -> TimeInterval? { 10 }
+        func fetchDriftSample() -> PlayerDriftSample {
+            status == .playing ? .playing(position: 10, title: "One") : .notPlaying(position: 10)
+        }
+        func perform(_ command: PlayerCommand) -> Bool {
+            status = status == .playing ? .paused : .playing
+            return true
+        }
+    }
+    let source = ScriptPlayerSource(.music, ipc: PlayerStub())
+    let hub = SourceHub([source])
+    var latest = PlaybackState()
+    hub.onChange = { latest = $0 }
+    defer { hub.stop() }
+    source.syncIfNeeded()
+    for _ in 0..<50 where latest.track == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(latest.status == .playing)
+    await hub.perform(.togglePlayPause)
+    for _ in 0..<50 where latest.status != .paused { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(latest.status == .paused)
+    #expect(latest.track?.title == "One")
+    #expect(latest.clock.rate == 0)
+    source.triggerNotification(playerState: "Paused")
+    await hub.perform(.togglePlayPause)
+    for _ in 0..<50 where latest.status != .playing { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(latest.status == .playing)
+    #expect(latest.track?.title == "One")
+}
+
+@Test @MainActor func pausedPlayerCanSeekAndStopWithoutLosingControl() async throws {
+    actor Paused: PlayerIPC {
+        var position = 3.0
+        var stopped = false
+        nonisolated func isRunning() -> Bool { true }
+        func fetchSnapshot() -> PlayerSnapshot? {
+            guard !stopped else { return nil }
+            return PlayerSnapshot(
+                title: "Paused", artist: "Artist", album: "", duration: 180, position: position,
+                extraInfo: "", kindInfo: "", status: .paused)
+        }
+        func fetchDriftSample() -> PlayerDriftSample { .notPlaying(position: stopped ? nil : position) }
+        func fetchPosition() -> TimeInterval? { position }
+        func perform(_ command: PlayerCommand) -> Bool {
+            guard case .seek(let next) = command else { return false }
+            position = next
+            return true
+        }
+        func finish() { stopped = true }
+    }
+    let ipc = Paused()
+    let source = ScriptPlayerSource(.music, ipc: ipc, idleProbeInterval: 0.05)
+    let hub = SourceHub([source])
+    var latest = PlaybackState()
+    hub.onChange = { latest = $0 }
+    defer { hub.stop() }
+    hub.syncIfNeeded()
+    for _ in 0..<50 where latest.track == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(latest.status == .paused)
+    await hub.perform(.seek(45))
+    #expect(latest.clock.position() == 45)
+    #expect(latest.status == .paused)
+    #expect(await hub.fetchArtwork() == nil)
+    await ipc.finish()
+    for _ in 0..<50 where latest.track != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(latest.status == .stopped)
+    #expect(latest.track == nil)
+}

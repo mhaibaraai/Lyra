@@ -2,6 +2,8 @@ import AppKit
 
 @MainActor
 final class LyricCanvas: NSView {
+    static let pausedOpacityMultiplier: CGFloat = 0.72
+
     let main = KaraokeLineLayer()
     let subtitle = KaraokeLineLayer()
     let cue = CueDotsLayer()
@@ -108,13 +110,15 @@ final class LyricCanvas: NSView {
         elapsed: Double,
         style: DesktopStyle,
         tightMaxSpan: CGFloat? = nil,
-        backingScale: CGFloat? = nil
+        backingScale: CGFloat? = nil,
+        paused: Bool = false,
+        convertScript: Bool = true
     ) -> CGSize {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         lastStyle = style
-        alphaValue = style.opacity
+        alphaValue = paused ? max(0.2, style.opacity * Self.pausedOpacityMultiplier) : style.opacity
         main.isHidden = false
         cue.isHidden = true
 
@@ -125,12 +129,14 @@ final class LyricCanvas: NSView {
         if let maxSpan = tightMaxSpan {
             return drawTight(
                 line, next: next, elapsed: elapsed, style: style,
-                hasGlass: hasGlass, lightGlass: lightGlass, scale: scale, maxSpan: maxSpan
+                hasGlass: hasGlass, lightGlass: lightGlass, scale: scale, maxSpan: maxSpan,
+                paused: paused, convertScript: convertScript
             )
         }
         return drawInFixedBounds(
             line, next: next, elapsed: elapsed, style: style,
-            hasGlass: hasGlass, lightGlass: lightGlass, scale: scale
+            hasGlass: hasGlass, lightGlass: lightGlass, scale: scale,
+            paused: paused, convertScript: convertScript
         )
     }
 
@@ -142,7 +148,9 @@ final class LyricCanvas: NSView {
         hasGlass: Bool,
         lightGlass: Bool,
         scale: CGFloat,
-        maxSpan: CGFloat
+        maxSpan: CGFloat,
+        paused: Bool,
+        convertScript: Bool
     ) -> CGSize {
         let padX: CGFloat = style.vertical ? 14 : 22
         let padY: CGFloat = style.vertical ? 16 : 10
@@ -153,13 +161,15 @@ final class LyricCanvas: NSView {
         let alongPad = style.vertical ? (boxPadY + outerMargin) * 2 : (boxPadX + outerMargin) * 2
         let limit = max(60, maxSpan - alongPad)
 
+        let displayLine = convertScript ? style.formatted(line) : line
         main.configure(
-            style.formatted(line), style: style, secondary: false, limit: limit, scale: scale, elapsed: elapsed,
-            lightGlass: lightGlass)
+            displayLine, style: style, secondary: false, limit: limit, scale: scale, elapsed: elapsed,
+            lightGlass: lightGlass, paused: paused)
         let sub = style.secondary(line, next) ?? ""
         subtitle.isHidden = sub.isEmpty
         if !sub.isEmpty {
-            let word = Word(start: 0, end: 1, text: style.convert(sub))
+            let subText = convertScript ? style.convert(sub) : sub
+            let word = Word(start: 0, end: 1, text: subText)
             subtitle.configure(
                 Line(start: 0, end: 1, words: [word]), style: style, secondary: true, limit: limit, scale: scale,
                 elapsed: 0, lightGlass: lightGlass)
@@ -225,7 +235,9 @@ final class LyricCanvas: NSView {
         style: DesktopStyle,
         hasGlass: Bool,
         lightGlass: Bool,
-        scale: CGFloat
+        scale: CGFloat,
+        paused: Bool,
+        convertScript: Bool
     ) -> CGSize {
         let compact = bounds.width < 340
         let padX: CGFloat = style.vertical ? 14 : (compact ? 16 : 24)
@@ -234,13 +246,15 @@ final class LyricCanvas: NSView {
         let fullLimit = max(40, (style.vertical ? bounds.height : bounds.width) - edgeMargin * 2)
         let limit = compact ? max(64, fullLimit * CGFloat(style.maxSpanRatio) / 0.90) : fullLimit
 
+        let displayLine = convertScript ? style.formatted(line) : line
         main.configure(
-            style.formatted(line), style: style, secondary: false, limit: limit, scale: scale, elapsed: elapsed,
-            lightGlass: lightGlass)
+            displayLine, style: style, secondary: false, limit: limit, scale: scale, elapsed: elapsed,
+            lightGlass: lightGlass, paused: paused)
         let sub = style.secondary(line, next) ?? ""
         subtitle.isHidden = sub.isEmpty
         if !sub.isEmpty {
-            let word = Word(start: 0, end: 1, text: style.convert(sub))
+            let subText = convertScript ? style.convert(sub) : sub
+            let word = Word(start: 0, end: 1, text: subText)
             subtitle.configure(
                 Line(start: 0, end: 1, words: [word]), style: style, secondary: true, limit: limit, scale: scale,
                 elapsed: 0, lightGlass: lightGlass)
