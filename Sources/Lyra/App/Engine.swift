@@ -203,12 +203,14 @@ final class Engine {
         if !pinned, let track, !editing { load(track, force: false, cachedOnly: state.status == .paused) }
     }
 
-    func search(_ track: TrackInfo, receive: @escaping (Result<[Lyrics], Error>) -> Void) -> Task<Void, Never> {
+    func search(
+        _ track: TrackInfo, relaxed: Bool = false, receive: @escaping (Result<[Lyrics], Error>) -> Void
+    ) -> Task<Void, Never> {
         searchTask?.cancel()
         let job = Task { [store] in
             do {
                 try Task.checkCancellation()
-                let matches = try await store.search(track)
+                let matches = try await store.search(track, relaxed: relaxed)
                 try Task.checkCancellation()
                 receive(.success(matches))
             } catch { receive(.failure(error)) }

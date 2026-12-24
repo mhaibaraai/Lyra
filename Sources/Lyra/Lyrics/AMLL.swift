@@ -106,11 +106,15 @@ actor AMLL: LyricsProvider {
         guard let index = entriesByTitle else { return results }
 
         var keySet: Set<String> = []
-        let titleKeys = [
+        var rawKeys = [
             TrackMatch.canonical(track.title),
             TrackMatch.canonical(TrackMatch.stripDecorations(track.title)),
             TrackMatch.canonical(TrackMatch.coreTitle(track.title)),
-        ].filter { !$0.isEmpty && keySet.insert($0).inserted }
+        ]
+        if TrackMatch.relaxedSearch {
+            rawKeys.append(TrackMatch.canonical(TrackMatch.baseTitle(track.title)))
+        }
+        let titleKeys = rawKeys.filter { !$0.isEmpty && keySet.insert($0).inserted }
 
         var scored: [(entry: Entry, title: String, album: String, score: Double)] = []
         var seenFiles: Set<String> = []
@@ -182,6 +186,7 @@ actor AMLL: LyricsProvider {
     }
 
     private func fitsDuration(_ lines: [Line], trackDuration: Double) -> Bool {
+        if TrackMatch.relaxedSearch { return true }
         guard trackDuration > 0 else { return true }
         return (lines.last?.end ?? 0) <= trackDuration + 10
     }
@@ -286,8 +291,11 @@ actor AMLL: LyricsProvider {
                     let entry = Entry(rawFile: rawFile, titles: titles, artists: artists, albums: albums)
                     var keys: Set<String> = []
                     for title in titles {
-                        for key in [TrackMatch.canonical(title), TrackMatch.canonical(TrackMatch.coreTitle(title))]
-                        where !key.isEmpty {
+                        for key in [
+                            TrackMatch.canonical(title),
+                            TrackMatch.canonical(TrackMatch.coreTitle(title)),
+                            TrackMatch.canonical(TrackMatch.baseTitle(title)),
+                        ] where !key.isEmpty {
                             if keys.insert(key).inserted {
                                 rows[key, default: []].append(entry)
                             }

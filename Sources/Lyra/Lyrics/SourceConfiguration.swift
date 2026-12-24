@@ -51,6 +51,7 @@ final class SourceConfiguration: @unchecked Sendable {
         perProviderLimit: Int,
         earlySettle: Bool = false,
         useCircuitBreaker: Bool = false,
+        relaxed: Bool = false,
         configuration: QueryScope? = nil
     ) async throws -> CollectionOutcome {
         let scope = configuration ?? snapshot()
@@ -90,8 +91,10 @@ final class SourceConfiguration: @unchecked Sendable {
                 group.addTask {
                     do {
                         let found = try await QueryScope.$current.withValue(scope) {
-                            try scope.check()
-                            return try await provider.search(track, limit: perProviderLimit)
+                            try await TrackMatch.$relaxedSearch.withValue(relaxed) {
+                                try scope.check()
+                                return try await provider.search(track, limit: perProviderLimit)
+                            }
                         }
                         let tagged = found.map { item -> LyricCandidate in
                             var copy = item
@@ -142,7 +145,9 @@ final class SourceConfiguration: @unchecked Sendable {
         }
         try scope.check()
 
-        let ranked = LyricRanking.rank(rawCandidates, for: track)
+        let ranked = TrackMatch.$relaxedSearch.withValue(relaxed) {
+            LyricRanking.rank(rawCandidates, for: track)
+        }
         guard let top = ranked.first else {
             return CollectionOutcome(ranked: [], best: nil, anySucceeded: anySucceeded, lastError: lastError)
         }
