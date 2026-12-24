@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [v0.4.0] - 2026-12-24
+
 ### 新增
 
 - **Apple Music 官方歌词源**：支持在设置中按需开启 Apple Music 双语逐字歌词，凭据仅保存于 macOS 系统钥匙串，支持应用内登录提取或手动填写。
@@ -59,7 +61,8 @@ Lyra 首个公开版本，提供 macOS 桌面逐字歌词、双语译文与多�
 - **多音源与手动搜词**：自动匹配当前播放曲目，并支持手动检索切换歌词版本。
 - **应用图标**：配备品牌融合风格的 macOS 应用图标。
 
-[未发布]: https://github.com/mhaibaraai/Lyra/compare/v0.3.1...HEAD
+[未发布]: https://github.com/mhaibaraai/Lyra/compare/v0.4.0...HEAD
+[v0.4.0]: https://github.com/mhaibaraai/Lyra/compare/v0.3.1...v0.4.0
 [v0.3.1]: https://github.com/mhaibaraai/Lyra/compare/v0.3.0...v0.3.1
 [v0.3.0]: https://github.com/mhaibaraai/Lyra/compare/v0.2.1...v0.3.0
 [v0.2.1]: https://github.com/mhaibaraai/Lyra/compare/v0.2.0...v0.2.1
