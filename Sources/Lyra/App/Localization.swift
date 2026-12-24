@@ -71,16 +71,24 @@ private final class LocalizationStorage: @unchecked Sendable {
 
     /// Prefers `Bundle.main` (standard `Lyra.app/Contents/Resources/{code}.lproj`) before
     /// falling back to SwiftPM's `Bundle.module` (used by `swift test` and `swift run`).
-    private static func loadBundle(for code: String) -> Bundle {
-        if let path = Bundle.main.path(forResource: code, ofType: "lproj"),
-            let bundle = Bundle(path: path)
-        {
-            return bundle
-        }
-        if let path = Bundle.module.path(forResource: code, ofType: "lproj"),
-            let bundle = Bundle(path: path)
-        {
-            return bundle
+    /// Native SwiftPM lowercases `.lproj` directories (e.g. `zh-hans.lproj`), while
+    /// `Bundle.path(forResource:ofType:)` matches directory names case-sensitively.
+    static func loadBundle(for code: String, in candidates: [Bundle] = [.main, .module]) -> Bundle {
+        for candidate in candidates {
+            var names = [code]
+            let lower = code.lowercased()
+            if lower != code { names.append(lower) }
+            for loc in candidate.localizations where loc.caseInsensitiveCompare(code) == .orderedSame {
+                if !names.contains(loc) { names.append(loc) }
+            }
+            for name in names {
+                if let path = candidate.path(forResource: name, ofType: "lproj"),
+                    let bundle = Bundle(path: path),
+                    bundle.url(forResource: "Localizable", withExtension: "strings") != nil
+                {
+                    return bundle
+                }
+            }
         }
         return .main
     }
@@ -150,6 +158,10 @@ enum L10n {
     static func string(_ key: String, languageCode: String) -> String {
         let bundle = LocalizationStorage.shared.bundle(for: languageCode)
         return bundle.localizedString(forKey: key, value: nil, table: "Localizable")
+    }
+
+    static func resolveBundle(for code: String, in candidates: [Bundle]) -> Bundle {
+        LocalizationStorage.loadBundle(for: code, in: candidates)
     }
 
     static func format(_ key: String, _ args: CVarArg...) -> String {

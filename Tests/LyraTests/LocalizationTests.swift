@@ -104,6 +104,8 @@ import Testing
 private func loadStringsTable(_ table: String, locale: String) throws -> [String: String] {
     let url = try #require(
         Bundle.module.url(forResource: table, withExtension: "strings", subdirectory: "\(locale).lproj")
+            ?? Bundle.module.url(
+                forResource: table, withExtension: "strings", subdirectory: "\(locale.lowercased()).lproj")
             ?? Bundle.module.url(forResource: "\(locale).lproj/\(table)", withExtension: "strings"),
         "Missing \(locale).lproj/\(table).strings in Bundle.module"
     )
@@ -143,6 +145,33 @@ private func normalizedSpecifiers(in text: String) -> [Int: String] {
     #expect(lyrics.translationSource == "网易云音乐")
     let saved = try JSONEncoder().encode(lyrics)
     #expect(try JSONDecoder().decode(Lyrics.self, from: saved).origin == lyrics.origin)
+}
+
+@Test func resolveBundleMatchesLowercasedSwiftPMLprojAndSkipsEmptyHostLproj() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("lyra-l10n-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: root) }
+
+    // Decoy host bundle with zh-Hans.lproj but no Localizable.strings (e.g. a system test runner).
+    let hostBundleURL = root.appendingPathComponent("Host.bundle")
+    try fm.createDirectory(
+        at: hostBundleURL.appendingPathComponent("zh-Hans.lproj"), withIntermediateDirectories: true)
+
+    // Native SwiftPM resource bundle where zh-Hans.lproj is lowercased to zh-hans.lproj.
+    let moduleBundleURL = root.appendingPathComponent("Module.bundle")
+    let lowerLproj = moduleBundleURL.appendingPathComponent("zh-hans.lproj")
+    try fm.createDirectory(at: lowerLproj, withIntermediateDirectories: true)
+    try Data(#""status.waiting" = "等待播放";"#.utf8)
+        .write(to: lowerLproj.appendingPathComponent("Localizable.strings"))
+
+    let hostBundle = try #require(Bundle(url: hostBundleURL))
+    let moduleBundle = try #require(Bundle(url: moduleBundleURL))
+
+    let lowerOnly = L10n.resolveBundle(for: "zh-Hans", in: [moduleBundle])
+    #expect(lowerOnly.localizedString(forKey: "status.waiting", value: nil, table: "Localizable") == "等待播放")
+
+    let resolved = L10n.resolveBundle(for: "zh-Hans", in: [hostBundle, moduleBundle])
+    #expect(resolved.localizedString(forKey: "status.waiting", value: nil, table: "Localizable") == "等待播放")
 }
 
 @Test func existingMessagesFollowLanguageChanges() {
