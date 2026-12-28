@@ -415,8 +415,10 @@ private final class OverlayTestPlayerSource: PlayerSource {
     }
 
     let source = OverlayTestPlayerSource()
-    let engine = Engine(source: source)
-    engine.store.sources.replace(with: [])
+    let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "lyra-overlay-test-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+    let engine = Engine(source: source, store: LyricsStore(providers: [], directory: tempDir))
     var style = DesktopStyle()
     style.opacity = 1.0
     style.hideFullScreen = false

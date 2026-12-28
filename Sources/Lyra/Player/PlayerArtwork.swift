@@ -60,11 +60,29 @@ actor ArtworkLoader {
     func load(
         for key: String,
         allowRemote: Bool,
-        fetch: @Sendable () async -> PlayerArtwork?
+        fetch: @Sendable () async -> PlayerArtwork?,
+        fallback: (@Sendable () async -> URL?)? = nil
     ) async -> ProcessedArtwork? {
         if let hit = cached(for: key) { return hit }
-        guard !Task.isCancelled, let source = await fetch(), !Task.isCancelled else { return nil }
+        guard !Task.isCancelled else { return nil }
 
+        if let source = await fetch(), !Task.isCancelled,
+            let decoded = await resolve(source, allowRemote: allowRemote)
+        {
+            store(decoded, for: key)
+            return decoded
+        }
+
+        guard !Task.isCancelled, allowRemote, let fallback,
+            let fallbackURL = await fallback(), !Task.isCancelled,
+            let decoded = await resolve(.url(fallbackURL), allowRemote: true)
+        else { return nil }
+
+        store(decoded, for: key)
+        return decoded
+    }
+
+    private func resolve(_ source: PlayerArtwork, allowRemote: Bool) async -> ProcessedArtwork? {
         let rawData: Data?
         switch source {
         case .data(let data):
@@ -73,10 +91,8 @@ actor ArtworkLoader {
             guard allowRemote, Self.isAllowedArtworkURL(url) else { return nil }
             rawData = try? await download(url)
         }
-
-        guard !Task.isCancelled, let rawData, let decoded = Self.decode(rawData) else { return nil }
-        store(decoded, for: key)
-        return decoded
+        guard !Task.isCancelled, let rawData else { return nil }
+        return Self.decode(rawData)
     }
 
     func clear() {
@@ -88,7 +104,7 @@ actor ArtworkLoader {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(), !host.isEmpty else {
             return false
         }
-        let allowedRoots = ["scdn.co", "spotifycdn.com"]
+        let allowedRoots = ["scdn.co", "spotifycdn.com", "mzstatic.com"]
         return allowedRoots.contains { root in
             host == root || host.hasSuffix("." + root)
         }
@@ -189,5 +205,146 @@ actor ArtworkLoader {
             let evicted = order.removeFirst()
             cache.removeValue(forKey: evicted)
         }
+    }
+}
+
+/// Public iTunes Search API fallback for tracks whose player IPC provides no artwork
+/// (notably Apple Music catalog streaming `URL track` items where Music.app reports 0 artworks).
+enum ITunesArtwork {
+    struct SearchResponse: Decodable, Sendable {
+        let results: [SearchItem]?
+    }
+
+    struct SearchItem: Decodable, Sendable {
+        let trackName: String?
+        let artistName: String?
+        let collectionName: String?
+        let trackTimeMillis: Double?
+        let artworkUrl100: String?
+        let artworkUrl60: String?
+    }
+
+    private static let artworkSizeSuffixRegex = try! NSRegularExpression(
+        pattern: #"/\d+x\d+bb(\.[A-Za-z0-9]+)$"#
+    )
+
+    static func lookup(
+        for track: TrackInfo,
+        fetch: @Sendable (URL) async throws -> Data? = defaultSearchFetch
+    ) async -> URL? {
+        guard !track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        for country in storefronts(for: track) {
+            let variants = TrackMatch.queryVariants(for: track, chineseCatalog: country == "cn")
+            for variant in variants.prefix(2) {
+                guard !Task.isCancelled else { return nil }
+                let term = variant.artist.isEmpty ? variant.title : "\(variant.title) \(variant.artist)"
+                guard let url = makeSearchURL(term: term, country: country) else { continue }
+                do {
+                    guard let data = try await fetch(url), !Task.isCancelled else { continue }
+                    let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
+                    if let best = bestArtworkURL(for: track, from: decoded.results ?? []) {
+                        return best
+                    }
+                } catch {
+                    if isCancellationError(error) { return nil }
+                }
+            }
+        }
+        return nil
+    }
+
+    static func storefronts(for track: TrackInfo) -> [String?] {
+        let sample = "\(track.title) \(track.artist)"
+        if TrackMatch.containsKana(sample) { return ["jp", nil] }
+        if TrackMatch.containsHan(sample) { return ["cn", nil] }
+        return [nil, "cn"]
+    }
+
+    static func makeSearchURL(term: String, country: String?) -> URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "itunes.apple.com"
+        components.path = "/search"
+        var items = [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "10"),
+        ]
+        if let country {
+            items.append(URLQueryItem(name: "country", value: country))
+        }
+        components.queryItems = items
+        return components.url
+    }
+
+    static func bestArtworkURL(for track: TrackInfo, from items: [SearchItem]) -> URL? {
+        var strictBest: (score: Double, url: URL)?
+        var relaxedBest: (score: Double, url: URL)?
+        let hasArtist = !track.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        for item in items {
+            guard let title = item.trackName, !title.isEmpty,
+                let rawArtwork = item.artworkUrl100 ?? item.artworkUrl60,
+                let url = upgradedArtworkURL(from: rawArtwork)
+            else { continue }
+
+            let artist = item.artistName ?? ""
+            let artists = artist.isEmpty ? [] : [artist]
+            let album = item.collectionName ?? ""
+            let duration = (item.trackTimeMillis ?? 0) / 1000
+
+            if let score = TrackMatch.metadataScore(
+                track: track,
+                candidateTitle: title,
+                candidateArtists: artists,
+                candidateAlbum: album,
+                candidateDuration: duration,
+                relaxed: false
+            ) {
+                if strictBest == nil || score > strictBest!.score {
+                    strictBest = (score, url)
+                }
+                continue
+            }
+
+            // Cover art is usually identical across single/album cuts whose durations differ slightly;
+            // still enforce high title and artist similarity to avoid grabbing unrelated tracks.
+            let tSim = TrackMatch.titleSimilarity(track.title, title, relaxed: true)
+            let aSim = hasArtist ? TrackMatch.artistSimilarity(track.artist, artists) : 1.0
+            guard tSim >= 0.85, aSim >= 0.85,
+                let score = TrackMatch.metadataScore(
+                    track: track,
+                    candidateTitle: title,
+                    candidateArtists: artists,
+                    candidateAlbum: album,
+                    candidateDuration: duration,
+                    relaxed: true
+                )
+            else { continue }
+            if relaxedBest == nil || score > relaxedBest!.score {
+                relaxedBest = (score, url)
+            }
+        }
+        return (strictBest ?? relaxedBest)?.url
+    }
+
+    static func upgradedArtworkURL(from raw: String, targetSize: Int = ArtworkLoader.maxPixelSize) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        let upgraded = artworkSizeSuffixRegex.stringByReplacingMatches(
+            in: trimmed,
+            range: range,
+            withTemplate: "/\(targetSize)x\(targetSize)bb$1"
+        )
+        guard let url = URL(string: upgraded), ArtworkLoader.isAllowedArtworkURL(url) else {
+            return nil
+        }
+        return url
+    }
+
+    static func defaultSearchFetch(_ url: URL) async throws -> Data? {
+        try await Catalog(host: "itunes.apple.com", timeout: 5).optionalURL(url)
     }
 }

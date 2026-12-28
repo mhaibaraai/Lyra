@@ -101,18 +101,31 @@ private enum LiveSync {
     let player = try #require(livePlayerID.flatMap(Player.init(rawValue:)))
     _ = NSApplication.shared
     let source = ScriptPlayerSource(player)
-    guard let artwork = await source.fetchArtwork() else {
-        print("当前曲目未提供封面，未验证封面解码")
+    let ipc = AppleScriptRunner(player: player)
+    let snapshot = try await ipc.fetchSnapshot()
+    if let artwork = await source.fetchArtwork() {
+        switch artwork {
+        case .data(let bytes):
+            #expect(player == .music)
+            #expect(ArtworkLoader.decode(bytes) != nil)
+            print("已读取本地封面")
+        case .url(let url):
+            #expect(player == .spotify)
+            #expect(ArtworkLoader.isAllowedArtworkURL(url))
+            print("已读取远程封面地址")
+        }
         return
     }
-    switch artwork {
-    case .data(let bytes):
-        #expect(player == .music)
-        #expect(ArtworkLoader.decode(bytes) != nil)
-        print("已读取本地封面")
-    case .url(let url):
-        #expect(player == .spotify)
-        #expect(ArtworkLoader.isAllowedArtworkURL(url))
-        print("已读取远程封面地址")
+    guard let snapshot else {
+        print("当前未在播放，跳过封面验证")
+        return
     }
+    let track = TrackInfo(
+        title: snapshot.title, artist: snapshot.artist, album: snapshot.album, duration: snapshot.duration
+    )
+    let url = try #require(await ITunesArtwork.lookup(for: track), "iTunes 兜底未找到封面")
+    #expect(ArtworkLoader.isAllowedArtworkURL(url))
+    let data = try await ArtworkLoader.defaultDownload(url)
+    let decoded = try #require(ArtworkLoader.decode(data), "封面解码失败")
+    print("已通过 iTunes 兜底读取封面", url.absoluteString, "\(decoded.cgImage.width)x\(decoded.cgImage.height)")
 }

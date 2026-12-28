@@ -21,7 +21,7 @@ final class Engine {
     private var resolution: Task<Void, Never>?
     private var pending: PlaybackState?
     private var searchTask: Task<Void, Never>?
-    let store = LyricsStore(providers: LibrarySource.ordered.filter(\.enabled).map(\.provider))
+    let store: LyricsStore
     private let prefs = Preferences()
     private enum LyricsStatusState: Equatable {
         case idle
@@ -73,10 +73,11 @@ final class Engine {
         }
     }
 
-    init(source: PlayerSource, artworkLoader: ArtworkLoader = .shared) {
+    init(source: PlayerSource, artworkLoader: ArtworkLoader = .shared, store: LyricsStore? = nil) {
         self.source = source
+        self.store = store ?? LyricsStore(providers: LibrarySource.ordered.filter(\.enabled).map(\.provider))
         card = MiniCardPresenter(
-            source: source, loader: artworkLoader, allowRemote: !store.sources.snapshot().providers.isEmpty)
+            source: source, loader: artworkLoader, allowRemote: !self.store.sources.snapshot().providers.isEmpty)
         output.changed = { [weak self] in self?.refresh() }
         var initialOverlayEnabled = prefs.overlayEnabled
         if !desktop.style.showMenuBarIcon && !initialOverlayEnabled {

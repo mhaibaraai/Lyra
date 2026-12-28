@@ -5,13 +5,20 @@ final class MiniCardPresenter {
     let model = MiniCardModel()
     private let source: PlayerSource
     private let loader: ArtworkLoader
+    private let remoteLookup: @Sendable (TrackInfo) async -> URL?
     private var artworkTask: Task<Void, Never>?
     private var allowRemote: Bool
 
-    init(source: PlayerSource, loader: ArtworkLoader, allowRemote: Bool) {
+    init(
+        source: PlayerSource,
+        loader: ArtworkLoader,
+        allowRemote: Bool,
+        remoteLookup: @escaping @Sendable (TrackInfo) async -> URL? = { await ITunesArtwork.lookup(for: $0) }
+    ) {
         self.source = source
         self.loader = loader
         self.allowRemote = allowRemote
+        self.remoteLookup = remoteLookup
     }
 
     func setRemoteAccess(_ enabled: Bool) {
@@ -60,12 +67,21 @@ final class MiniCardPresenter {
         artworkTask?.cancel()
         model.artwork = nil
         model.artworkTrackKey = nil
-        guard let key = model.track?.cacheKey else { return }
-        artworkTask = Task { [weak self, source, loader, allowRemote] in
-            let loaded = await loader.load(for: key, allowRemote: allowRemote) { @MainActor in
-                guard !Task.isCancelled else { return nil }
-                return await source.fetchArtwork()
-            }
+        guard let track = model.track else { return }
+        let key = track.cacheKey
+        artworkTask = Task { [weak self, source, loader, allowRemote, remoteLookup] in
+            let loaded = await loader.load(
+                for: key,
+                allowRemote: allowRemote,
+                fetch: { @MainActor in
+                    guard !Task.isCancelled else { return nil }
+                    return await source.fetchArtwork()
+                },
+                fallback: {
+                    guard !Task.isCancelled else { return nil }
+                    return await remoteLookup(track)
+                }
+            )
             guard let self, !Task.isCancelled, model.isVisible, model.track?.cacheKey == key else { return }
             model.artworkTrackKey = key
             model.artwork = loaded

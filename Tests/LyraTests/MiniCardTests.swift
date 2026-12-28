@@ -101,9 +101,12 @@ private func makeSolidPNG(width: Int = 32, height: Int = 32, r: UInt8, g: UInt8,
     #expect(ArtworkLoader.isAllowedArtworkURL(URL(string: "https://i.scdn.co/image/abc")!))
     #expect(ArtworkLoader.isAllowedArtworkURL(URL(string: "https://mosaic.scdn.co/640/xyz")!))
     #expect(ArtworkLoader.isAllowedArtworkURL(URL(string: "https://image-cdn-ak.spotifycdn.com/image/123")!))
+    #expect(ArtworkLoader.isAllowedArtworkURL(URL(string: "https://is1-ssl.mzstatic.com/image/thumb/600x600bb.jpg")!))
     #expect(!ArtworkLoader.isAllowedArtworkURL(URL(string: "http://i.scdn.co/image/abc")!))
+    #expect(!ArtworkLoader.isAllowedArtworkURL(URL(string: "http://is1-ssl.mzstatic.com/image/thumb/600x600bb.jpg")!))
     #expect(!ArtworkLoader.isAllowedArtworkURL(URL(string: "https://evil.example.com/image.jpg")!))
     #expect(!ArtworkLoader.isAllowedArtworkURL(URL(string: "https://scdn.co.evil.example/image.jpg")!))
+    #expect(!ArtworkLoader.isAllowedArtworkURL(URL(string: "https://mzstatic.com.evil.example/image.jpg")!))
 
     let lightPNG = try makeSolidPNG(r: 235, g: 238, b: 242)
     let darkPNG = try makeSolidPNG(r: 24, g: 28, b: 36)
@@ -480,4 +483,140 @@ private final class SpyPlayerSource: PlayerSource {
     #expect(card.model.track == nil)
     #expect(card.model.lines.isEmpty)
     #expect(card.model.artwork == nil)
+}
+
+@Test func iTunesArtworkUpgradesResolutionAndSelectsBestMatch() async throws {
+    let upgraded = ITunesArtwork.upgradedArtworkURL(
+        from: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/aa/bb/cover.jpg/100x100bb.jpg"
+    )
+    #expect(
+        upgraded?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/aa/bb/cover.jpg/600x600bb.jpg"
+    )
+    #expect(ITunesArtwork.upgradedArtworkURL(from: "https://evil.example.com/100x100bb.jpg") == nil)
+    #expect(ITunesArtwork.upgradedArtworkURL(from: "http://is1-ssl.mzstatic.com/100x100bb.jpg") == nil)
+
+    #expect(
+        ITunesArtwork.storefronts(for: TrackInfo(title: "夜曲", artist: "周杰伦", album: "", duration: 226)) == ["cn", nil])
+    #expect(
+        ITunesArtwork.storefronts(for: TrackInfo(title: "Lemon", artist: "米津玄師", album: "", duration: 255)) == [
+            "cn", nil,
+        ])
+    #expect(
+        ITunesArtwork.storefronts(for: TrackInfo(title: "うっせぇわ", artist: "Ado", album: "", duration: 206)) == [
+            "jp", nil,
+        ])
+    #expect(
+        ITunesArtwork.storefronts(for: TrackInfo(title: "Folded", artist: "Kehlani", album: "Kehlani", duration: 210))
+            == [nil, "cn"])
+
+    let track = TrackInfo(title: "Folded", artist: "Kehlani", album: "Kehlani", duration: 210)
+    let items: [ITunesArtwork.SearchItem] = [
+        .init(
+            trackName: "Folded (Live)",
+            artistName: "Kehlani",
+            collectionName: "Live Session",
+            trackTimeMillis: 212_000,
+            artworkUrl100: "https://is1-ssl.mzstatic.com/image/live/100x100bb.jpg",
+            artworkUrl60: nil
+        ),
+        .init(
+            trackName: "Folded",
+            artistName: "Kehlani",
+            collectionName: "Kehlani",
+            trackTimeMillis: 211_000,
+            artworkUrl100: "https://is1-ssl.mzstatic.com/image/studio/100x100bb.jpg",
+            artworkUrl60: nil
+        ),
+    ]
+    let picked = ITunesArtwork.bestArtworkURL(for: track, from: items)
+    #expect(picked?.absoluteString == "https://is1-ssl.mzstatic.com/image/studio/600x600bb.jpg")
+
+    // Falls back to relaxed duration matching when single vs album cut differs by >10s,
+    // while still rejecting unrelated artists.
+    let relaxedItems: [ITunesArtwork.SearchItem] = [
+        .init(
+            trackName: "Folded",
+            artistName: "Wrong Artist",
+            collectionName: "Other",
+            trackTimeMillis: 210_000,
+            artworkUrl100: "https://is1-ssl.mzstatic.com/image/wrong/100x100bb.jpg",
+            artworkUrl60: nil
+        ),
+        .init(
+            trackName: "Folded",
+            artistName: "Kehlani",
+            collectionName: "Folded - Single",
+            trackTimeMillis: 228_000,
+            artworkUrl100: "https://is1-ssl.mzstatic.com/image/single/100x100bb.jpg",
+            artworkUrl60: nil
+        ),
+    ]
+    let relaxedPicked = ITunesArtwork.bestArtworkURL(for: track, from: relaxedItems)
+    #expect(relaxedPicked?.absoluteString == "https://is1-ssl.mzstatic.com/image/single/600x600bb.jpg")
+
+    // End-to-end lookup decodes JSON payload without network access.
+    let payload = Data(
+        """
+        {"resultCount":1,"results":[{"trackName":"Folded","artistName":"Kehlani","collectionName":"Kehlani","trackTimeMillis":210000,"artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/a/100x100bb.jpg"}]}
+        """.utf8
+    )
+    let resolved = await ITunesArtwork.lookup(for: track) { _ in payload }
+    #expect(resolved?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg")
+}
+
+@Test @MainActor func miniCardFallsBackToRemoteArtworkWhenAppleMusicReturnsNil() async throws {
+    actor Calls {
+        var lookups = 0
+        var downloads = 0
+        func recordLookup() { lookups += 1 }
+        func recordDownload() { downloads += 1 }
+    }
+    let calls = Calls()
+    let spy = SpyPlayerSource()
+    spy.artwork = nil
+    let png = try makeSolidPNG(r: 180, g: 100, b: 60)
+    let loader = ArtworkLoader(maxEntries: 4) { _ in
+        await calls.recordDownload()
+        return png
+    }
+    let fallbackURL = try #require(URL(string: "https://is1-ssl.mzstatic.com/image/thumb/cover/600x600bb.jpg"))
+    let card = MiniCardPresenter(
+        source: spy,
+        loader: loader,
+        allowRemote: false,
+        remoteLookup: { _ in
+            await calls.recordLookup()
+            return fallbackURL
+        }
+    )
+    card.model.isVisible = true
+    let track = TrackInfo(title: "Folded", artist: "Kehlani", album: "Kehlani", duration: 210)
+    let state = PlaybackState(status: .playing, track: track, player: .music)
+
+    // Offline mode: Apple Music returns nil, remote fallback must NOT run.
+    card.update(state, timeline: .init(), style: .init(), status: "ok")
+    for _ in 0..<50 where card.model.artworkTrackKey == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(card.model.artwork == nil)
+    #expect(await calls.lookups == 0)
+    #expect(await calls.downloads == 0)
+
+    // Enabling remote access retries and populates artwork via fallback.
+    card.setRemoteAccess(true)
+    for _ in 0..<50 where card.model.artwork == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(card.model.artwork != nil)
+    #expect(await calls.lookups == 1)
+    #expect(await calls.downloads == 1)
+
+    // When local Apple Music artwork IS present, remote fallback is never called.
+    let localTrack = TrackInfo(title: "Local", artist: "Artist", album: "Album", duration: 180)
+    spy.artwork = .data(png)
+    card.update(
+        PlaybackState(status: .playing, track: localTrack, player: .music), timeline: .init(), style: .init(),
+        status: "ok")
+    for _ in 0..<50 where card.model.artworkTrackKey != localTrack.cacheKey {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(card.model.artwork != nil)
+    #expect(await calls.lookups == 1)
+    #expect(await calls.downloads == 1)
 }
