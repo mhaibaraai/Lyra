@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [v0.4.1] - 2026-12-28
+
 ### 修复
 
 - **Apple Music 流媒体专辑封面**：修复播放未加入本地资料库的 Apple Music 在线曲目时迷你卡片无法显示专辑封面的问题，本地无封面时自动通过 iTunes 接口按曲目信息匹配高清封面（离线模式下不发起网络请求）。
@@ -65,7 +67,8 @@ Lyra 首个公开版本，提供 macOS 桌面逐字歌词、双语译文与多�
 - **多音源与手动搜词**：自动匹配当前播放曲目，并支持手动检索切换歌词版本。
 - **应用图标**：配备品牌融合风格的 macOS 应用图标。
 
-[未发布]: https://github.com/mhaibaraai/Lyra/compare/v0.4.0...HEAD
+[未发布]: https://github.com/mhaibaraai/Lyra/compare/v0.4.1...HEAD
+[v0.4.1]: https://github.com/mhaibaraai/Lyra/compare/v0.4.0...v0.4.1
 [v0.4.0]: https://github.com/mhaibaraai/Lyra/compare/v0.3.1...v0.4.0
 [v0.3.1]: https://github.com/mhaibaraai/Lyra/compare/v0.3.0...v0.3.1
 [v0.3.0]: https://github.com/mhaibaraai/Lyra/compare/v0.2.1...v0.3.0
